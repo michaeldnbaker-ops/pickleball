@@ -154,6 +154,20 @@ function ClubSelect({ value, onChange, id, label, allowAdd, exclude }: { value: 
 function TrophyBadge({ n, big }: { n?: number; big?: boolean }) { return n ? <span className={'trophyCount' + (big ? ' big' : '')} aria-label={n + (n === 1 ? ' gold trophy' : ' gold trophies')}>🏆 x{n}</span> : null; }
 function SilverBadge({ n, big }: { n?: number; big?: boolean }) { return n ? <span className={'silverCount' + (big ? ' big' : '')} aria-label={n + (n === 1 ? ' silver trophy' : ' silver trophies')}>🥈 x{n}</span> : null; }
 function PickleBadge({ n, big }: { n?: number; big?: boolean }) { return n ? <span className={'pickleCount' + (big ? ' big' : '')} aria-label={n + (n === 1 ? ' pickle' : ' pickles')}>🥒 x{n}</span> : null; }
+const beltDate = (iso: string) => { const [y, m, d] = (iso || '').slice(0, 10).split('-').map(Number); if (!y || !m || !d) return ''; return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1] + ' ' + d + ', ' + y; };
+/** Small championship belt in the club colors. Icon only. */
+function BeltMark({ since }: { since?: string }) {
+  if (!since) return null;
+  const label = 'Belt holder since ' + beltDate(since);
+  return <span className="beltMark" title={label} aria-label={label}><svg viewBox="0 0 28 16" width="18" height="11" aria-hidden="true"><rect x="0.6" y="5" width="26.8" height="6" rx="2" fill="#141929" stroke="#9DC4E4" strokeWidth="1" /><rect x="4.5" y="3.4" width="4.6" height="9.2" rx="1" fill="#2E6BB8" stroke="#9DC4E4" strokeWidth="0.8" /><rect x="18.9" y="3.4" width="4.6" height="9.2" rx="1" fill="#2E6BB8" stroke="#9DC4E4" strokeWidth="0.8" /><rect x="10.4" y="1.8" width="7.2" height="12.4" rx="1.4" fill="#7CC242" stroke="#9DC4E4" strokeWidth="0.8" /><circle cx="14" cy="8" r="1.35" fill="#141929" /></svg></span>;
+}
+function useBelt(club?: string) {
+  const c = club || S.SC;
+  const [h, setH] = useState<S.BeltHolder | null>(() => S.beltNow(c));
+  useEffect(() => { let on = true; S.loadBelt(c).then(x => { if (on) setH(x); }).catch(() => {}); return () => { on = false; }; }, [c]);
+  return h;
+}
+const evClub = (ev: EventT) => ev.format === 'club' && ev.club ? ev.club.home : ev.clubName || S.SC;
 function useClubView(): [string, (c: string) => void] { const [c, setC] = useState(S.clubView()); return [c, (x: string) => { S.setClubView(x); setC(x); }]; }
 function Past() {
   const [list, setList] = useState<S.Listed[] | null>(null); const [err, setErr] = useState(false); const [club, setClub] = useClubView();
@@ -522,6 +536,8 @@ function allViews(ev: EventT): View[] {
 }
 
 function Courts({ ev, act, me, host, onComplete }: { ev: EventT; act: Act; nm: (id: string) => string; me?: string; host: boolean; onComplete: () => void }) {
+  const holder = useBelt(evClub(ev));
+  const beltFor = (id: string, label: string) => S.beltSince(holder, label, ev.players.find(p => p.id === id)?.name, ev.players.find(p => p.id === id)?.nick);
   const views = allViews(ev); const curIdx = ev.rounds.length - 1;
   const [sel, setSel] = useState(curIdx);
   const lastCur = useRef(curIdx);
@@ -555,9 +571,9 @@ function Courts({ ev, act, me, host, onComplete }: { ev: EventT; act: Act; nm: (
     {ev.finished && <div className="lockNote readOnly" role="note"><Icon n="lock" size={18} /> Match complete · scores are final (read-only)</div>}
     {v.kind === 'tbd' ? <div className="card tbd">Pairings for Round {v.n} are drawn when it starts — {fmtName(ev.format)} moves players by results.</div> : <>
       {v.kind === 'plan' && !isLocked(v.r) && <p className="muted small">{v.r.matches.length > 1 ? 'Enter a score on a court to lock this round.' : 'Pairings already drawn — courts can play ahead: enter a score and this round locks. Unscored previews redraw only if players or courts change.'}</p>}
-      {v.r.matches.map((m, i) => <Fragment key={vi + '-' + i}>{ev.club && <div className="clubMatchup">{clubMatchup(ev, m)}</div>}<CourtCard m={m} tight={v.r.matches.length > 1} nm={vnm} me={me} pickles={!ev.noStats} cn={n => courtLabel(ev, n)} onScore={ev.finished ? undefined : v.kind === 'played' ? (a, b) => act(e => { const mm = e.rounds[v.idx].matches[i]; mm.sa = a; mm.sb = b; }) : (a, b) => act(e => { ensurePlan(e); const pr = e.plan?.[vi - e.rounds.length]; if (pr && pr.matches[i]) { pr.matches[i].sa = a; pr.matches[i].sb = b; } })} /></Fragment>)}
-      {v.r.byes.length > 0 && <div className={'card bye' + (me && v.r.byes.includes(me) ? ' mine' : '')}><div className="courtHead"><span>Sitting out</span>{me && v.r.byes.includes(me) && <span className="tag">You</span>}</div><div className="byeNames">{v.r.byes.map(vnm).join(' · ')}</div></div>}
-      {unlisted(ev, v.r).length > 0 && <div className="card bye"><div className="courtHead"><span>Not on a court</span></div><div className="byeNames">{unlisted(ev, v.r).map(vnm).join(' · ')}</div></div>}</>}
+      {v.r.matches.map((m, i) => <Fragment key={vi + '-' + i}>{ev.club && <div className="clubMatchup">{clubMatchup(ev, m)}</div>}<CourtCard m={m} tight={v.r.matches.length > 1} nm={vnm} me={me} pickles={!ev.noStats} belt={id => beltFor(id, vnm(id))} cn={n => courtLabel(ev, n)} onScore={ev.finished ? undefined : v.kind === 'played' ? (a, b) => act(e => { const mm = e.rounds[v.idx].matches[i]; mm.sa = a; mm.sb = b; }) : (a, b) => act(e => { ensurePlan(e); const pr = e.plan?.[vi - e.rounds.length]; if (pr && pr.matches[i]) { pr.matches[i].sa = a; pr.matches[i].sb = b; } })} /></Fragment>)}
+      {v.r.byes.length > 0 && <div className={'card bye' + (me && v.r.byes.includes(me) ? ' mine' : '')}><div className="courtHead"><span>Sitting out</span>{me && v.r.byes.includes(me) && <span className="tag">You</span>}</div><div className="byeNames">{v.r.byes.map((id, i) => <span key={id}>{i > 0 && ' · '}{vnm(id)}<BeltMark since={beltFor(id, vnm(id))} /></span>)}</div></div>}
+      {unlisted(ev, v.r).length > 0 && <div className="card bye"><div className="courtHead"><span>Not on a court</span></div><div className="byeNames">{unlisted(ev, v.r).map((id, i) => <span key={id}>{i > 0 && ' · '}{vnm(id)}<BeltMark since={beltFor(id, vnm(id))} /></span>)}</div></div>}</>}
     {vi === curIdx && !ev.finished && !(lastReg) && canAdvance && <button className={'big next ' + (done ? 'primary' : '')} onClick={() => missing.length ? setAsk(true) : advance()}>{nextLabel}</button>}
     {vi === curIdx && !ev.finished && !canAdvance && !lastReg && <div className="card hostOnly" role="note"><Icon n="lock" size={18} /> Only {hostName(ev)} (who started the game) can finish it.</div>}
     {vi === curIdx && !ev.finished && lastReg && !host && <div className="card lastRound hostOnly"><b>That's the last round.</b><div className="muted small">Only {hostName(ev)} (who started the game) can end it or add rounds.</div>
@@ -575,7 +591,7 @@ function Courts({ ev, act, me, host, onComplete }: { ev: EventT; act: Act; nm: (
   </div>;
 }
 
-function CourtCard({ m, nm, onScore, me, label, compact, tight, onName, cn = courtName, pickles = true }: { m: Match; nm: (id: string) => string; onScore?: (a: number, b: number) => void; me?: string; label?: string; compact?: boolean; tight?: boolean; onName?: (id: string) => void; cn?: (n: number) => string; pickles?: boolean }) {
+function CourtCard({ m, nm, onScore, me, label, compact, tight, onName, cn = courtName, pickles = true, belt }: { m: Match; nm: (id: string) => string; onScore?: (a: number, b: number) => void; me?: string; label?: string; compact?: boolean; tight?: boolean; onName?: (id: string) => void; cn?: (n: number) => string; pickles?: boolean; belt?: (id: string) => string }) {
   const [a, setA] = useState<number | ''>(m.sa ?? ''); const [b, setB] = useState<number | ''>(m.sb ?? '');
   useEffect(() => { setA(m.sa ?? ''); setB(m.sb ?? ''); }, [m.sa, m.sb]);
   const [edit, setEdit] = useState(false);
@@ -584,7 +600,7 @@ function CourtCard({ m, nm, onScore, me, label, compact, tight, onName, cn = cou
   const entering = !!onScore && (!has || edit);
   const pickled = (pts: number | undefined, opp: number | undefined) => pickles && has && !entering && pts === 0 && (opp ?? 0) > 0;
   const side = (t: string[], v: number | '', set: (n: number | '') => void, pts: number | undefined, opp: number | undefined, win: boolean, tag: string) => <div className={'side ' + (has && !entering ? (win ? 'win' : 'lose') : '') + (me && t.includes(me) ? ' myside' : '')}>
-    <div className="names" aria-label={'Team ' + tag}>{t.map(p => onName ? <div key={p}><button className={'nameBtn' + (p === me ? ' meName' : '')} aria-label={'Player ' + nm(p) + ' options'} onClick={() => onName(p)}><Avatar name={nm(p)} size={22} /> {nm(p)}</button></div> : <div key={p} className={p === me ? 'meName' : ''}><Avatar name={nm(p)} size={22} /> {nm(p)}</div>)}</div>
+    <div className="names" aria-label={'Team ' + tag}>{t.map(p => onName ? <div key={p}><button className={'nameBtn' + (p === me ? ' meName' : '')} aria-label={'Player ' + nm(p) + ' options'} onClick={() => onName(p)}><Avatar name={nm(p)} size={22} /> {nm(p)}<BeltMark since={belt?.(p)} /></button></div> : <div key={p} className={p === me ? 'meName' : ''}><Avatar name={nm(p)} size={22} /> {nm(p)}<BeltMark since={belt?.(p)} /></div>)}</div>
     {entering ? <ScoreBox v={v} set={set} label={'Team ' + tag + ' score'} last={tag === 'B'} onDone={() => { if (a !== '' && b !== '' && a !== b && onScore) { onScore(Number(a), Number(b)); setEdit(false); } }} /> : <div className="pts" aria-label={'Team ' + tag + ' points'}>{pts ?? '–'}{pickled(pts, opp) && <span className="pickleBadge" aria-label="pickle">🥒</span>}</div>}
   </div>;
   return <div className={'card match' + (mine ? ' mine' : '') + (compact ? ' compact' : '') + (tight ? ' tight' : '')}>
@@ -642,6 +658,8 @@ function FullRound({ ev, me, label, r, nm }: { ev: EventT; me?: string; label: s
   </div>;
 }
 function Schedule({ ev, act }: { ev: EventT; nm: (id: string) => string; act: Act }) {
+  const holder = useBelt(evClub(ev));
+  const beltFor = (id: string, label: string) => S.beltSince(holder, label, ev.players.find(p => p.id === id)?.name, ev.players.find(p => p.id === id)?.nick);
   const played = ev.rounds.filter(r => !r.playoff).length;
   const upcoming = (ev.plan || []).map((r, k) => ({ r, n: played + k + 1 }));
   return <div>
@@ -649,7 +667,7 @@ function Schedule({ ev, act }: { ev: EventT; nm: (id: string) => string; act: Ac
       <FullRound ev={ev} label={'Round ' + n} r={r} nm={id => slotName(ev, id, n)} />
     </details>)}
     {[...ev.rounds].map((r, i) => <details key={i} open={i === ev.rounds.length - 1 && upcoming.length === 0}><summary>{roundLabel(ev, i)} <span className="muted">{r.matches.filter(scored).length}/{r.matches.length} scored</span></summary>
-    {r.matches.map((m, j) => <CourtCard key={j} m={m} tight={r.matches.length > 1} pickles={!ev.noStats} nm={id => slotName(ev, id, subRound(r))} cn={n => courtLabel(ev, n)} onScore={ev.finished ? undefined : (a, b) => act(e => { e.rounds[i].matches[j].sa = a; e.rounds[i].matches[j].sb = b; })} />)}
+    {r.matches.map((m, j) => <CourtCard key={j} m={m} tight={r.matches.length > 1} pickles={!ev.noStats} belt={id => beltFor(id, slotName(ev, id, subRound(r)))} nm={id => slotName(ev, id, subRound(r))} cn={n => courtLabel(ev, n)} onScore={ev.finished ? undefined : (a, b) => act(e => { e.rounds[i].matches[j].sa = a; e.rounds[i].matches[j].sb = b; })} />)}
     {r.byes.length > 0 && <div className="muted small">Sitting out: {r.byes.map(id => slotName(ev, id, subRound(r))).join(', ')}</div>}
     {unlisted(ev, r).length > 0 && <div className="muted small">Not on a court: {unlisted(ev, r).map(id => slotName(ev, id, subRound(r))).join(', ')}</div>}
   </details>).reverse()}</div>;
@@ -697,6 +715,7 @@ function ClubTeams({ ev, act, edit, me }: { ev: EventT; act: Act; edit: boolean;
     <p className="muted small">Empty visitor spots play as guests (not counted in Overall stats).</p></div>;
 }
 function Standings({ ev, me }: { ev: EventT; me?: string }) {
+  const holder = useBelt(evClub(ev));
   const st = standings(ev); const pod = trophyPodium(ev); const tw = pod.gold; const sw = pod.silver;
   const twIds = new Set(tw.map(t => t.id)); const swIds = new Set(sw.map(t => t.id));
   const pk = Object.fromEntries(pickleCounts(ev).map(p => [p.id, p.n]));
@@ -715,7 +734,7 @@ function Standings({ ev, me }: { ev: EventT; me?: string }) {
     {ev.club && <ClubBoard ev={ev} />}
     {teams && !ev.club && <><h3>Teams</h3><table><thead><tr><th>#</th><th>Team</th><th>W</th><th>L</th><th>+/-</th></tr></thead><tbody>{teamStandings(ev).map((t, i) => <tr key={t.id}><td>{i + 1}</td><td>{t.name}</td><td>{t.w}</td><td>{t.l}</td><td>{t.diff}</td></tr>)}</tbody></table><h3>Players</h3></>}
     <table><thead><tr><th>#</th><th>Player</th><th>W</th><th>L</th><th>Win%</th><th>GP</th><th>PF</th><th>PA</th><th>+/-</th></tr></thead>
-      <tbody>{st.map((s, i) => <tr key={s.id} className={s.id === me ? 'meRow' : ''}><td>{i + 1}</td><td><Avatar name={ev.players.find(p => p.id === s.id)?.name || s.name} size={22} /> {s.name}{twIds.has(s.id) && <span className="trophyBadge" aria-label="gold">🏆</span>}{swIds.has(s.id) && <span className="silverBadge" aria-label="silver">🥈</span>}{pk[s.id] ? <span className="pickleBadge" aria-label={pk[s.id] === 1 ? 'pickle' : pk[s.id] + ' pickles'}>🥒{pk[s.id] > 1 ? ' x' + pk[s.id] : ''}</span> : null}<TrophyBadge n={life(s.name)?.g} /><SilverBadge n={life(s.name)?.s} />{s.id.startsWith('sub:') ? <span className="wd subTag">sub</span> : !ev.active.includes(s.id) ? <span className="wd">withdrawn</span> : ''}</td><td>{s.w}</td><td>{s.l}</td><td>{s.gp ? Math.round(100 * s.w / s.gp) + '%' : '–'}</td><td>{s.gp}</td><td>{s.pf}</td><td>{s.pa}</td><td>{s.diff > 0 ? '+' : ''}{s.diff}</td></tr>)}</tbody></table>
+      <tbody>{st.map((s, i) => <tr key={s.id} className={s.id === me ? 'meRow' : ''}><td>{i + 1}</td><td><Avatar name={ev.players.find(p => p.id === s.id)?.name || s.name} size={22} /> {s.name}<BeltMark since={S.beltSince(holder, s.name, ev.players.find(p => p.id === s.id)?.name, ev.players.find(p => p.id === s.id)?.nick)} />{twIds.has(s.id) && <span className="trophyBadge" aria-label="gold">🏆</span>}{swIds.has(s.id) && <span className="silverBadge" aria-label="silver">🥈</span>}{pk[s.id] ? <span className="pickleBadge" aria-label={pk[s.id] === 1 ? 'pickle' : pk[s.id] + ' pickles'}>🥒{pk[s.id] > 1 ? ' x' + pk[s.id] : ''}</span> : null}<TrophyBadge n={life(s.name)?.g} /><SilverBadge n={life(s.name)?.s} />{s.id.startsWith('sub:') ? <span className="wd subTag">sub</span> : !ev.active.includes(s.id) ? <span className="wd">withdrawn</span> : ''}</td><td>{s.w}</td><td>{s.l}</td><td>{s.gp ? Math.round(100 * s.w / s.gp) + '%' : '–'}</td><td>{s.gp}</td><td>{s.pf}</td><td>{s.pa}</td><td>{s.diff > 0 ? '+' : ''}{s.diff}</td></tr>)}</tbody></table>
     <p className="muted small">Ranked by win %, then point differential, then games played. Playoff games not included. Gold and silver use wins, then point differential.</p>
   </div>;
 }
@@ -752,6 +771,7 @@ function Manage({ ev, code, act }: { ev: EventT; code: string; act: Act }) {
 }
 
 function Lobby({ ev, code, act, refresh, loading }: { ev: EventT; code: string; act: Act; refresh: () => void; loading: boolean }) {
+  const holder = useBelt(evClub(ev));
   const [me, setMeS] = useState(S.getMe(code)); const [ask, setAsk] = useState(false); const [starting, setStarting] = useState(false);
   const [pickC, setPickC] = useState<number[]>([]); const [icFor, setIcFor] = useState('');
   const openStart = () => { setPickC(courtList(ev)); setAsk(true); };
@@ -800,7 +820,7 @@ function Lobby({ ev, code, act, refresh, loading }: { ev: EventT; code: string; 
     {icFor && <IconEditor name={icFor} onClose={() => setIcFor('')} />}
     {unitSize(ev.format) === 2 && canStart && <PairBuilder ev={ev} act={act} />}
     <h2>Players ({joined.length})</h2>
-    <ul className="lobbyList">{joined.map(p => <li key={p.id} className={'lobbyRow' + (p.id === me ? ' on' : '')}><span className="grow"><Avatar name={p.name} /> {shown(p)}{p.id === me && <span className="tag">You</span>}</span>
+    <ul className="lobbyList">{joined.map(p => <li key={p.id} className={'lobbyRow' + (p.id === me ? ' on' : '')}><span className="grow"><Avatar name={p.name} /> {shown(p)}<BeltMark since={S.beltSince(holder, shown(p), p.name, p.nick)} />{p.id === me && <span className="tag">You</span>}</span>
       {p.id === me ? <button className="ghost small danger dropBtn" onClick={() => drop(p.id, p.name, true)}>Drop out</button>
         : org && <button className="ghost small danger" aria-label={'Remove ' + p.name} onClick={() => drop(p.id, p.name, false)}>✕</button>}</li>)}</ul>
     {joined.length === 0 && <p className="muted">No one yet — share the link.</p>}
@@ -958,7 +978,7 @@ function FitName({ name }: { name: string }) {
   return <span ref={ref} className={'lbName' + (view.small ? ' sm' : '')} title={view.text === name ? undefined : name}>{view.text}</span>;
 }
 /** One compact line: rank, name, W-L, win %, +/-, then only the awards they have. */
-function LeaderList({ rows, mode }: { rows: S.Stat[]; mode: 'players' | 'trophies' }) {
+function LeaderList({ rows, mode, holder }: { rows: S.Stat[]; mode: 'players' | 'trophies'; holder?: S.BeltHolder | null }) {
   const players = mode === 'players';
   return <ol className={'lb board' + (players ? '' : ' trophyBoard')}>
     <li className="lbSlot"><div className="lbHead" aria-hidden="true">
@@ -975,8 +995,8 @@ function LeaderList({ rows, mode }: { rows: S.Stat[]; mode: 'players' | 'trophie
         {players && <span className="lbGp" aria-label={b.games + ' games played'}>{b.games}</span>}
         {players && <span className="lbDiff">{(b.diff > 0 ? '+' : '') + b.diff}</span>}
         {players
-          ? <span className="lbAw"><CountMark kind="gold" n={b.trophies || 0} /><CountMark kind="silver" n={b.silver || 0} /><CountMark kind="pickle" n={b.pickles || 0} /></span>
-          : <><span className="lbAw"><CountMark kind="gold" n={b.trophies || 0} /></span><span className="lbAw"><CountMark kind="silver" n={b.silver || 0} /></span></>}
+          ? <span className="lbAw"><BeltMark since={S.beltSince(holder || null, b.name, b.nick, b.k)} /><CountMark kind="gold" n={b.trophies || 0} /><CountMark kind="silver" n={b.silver || 0} /><CountMark kind="pickle" n={b.pickles || 0} /></span>
+          : <><span className="lbAw"><BeltMark since={S.beltSince(holder || null, b.name, b.nick, b.k)} /><CountMark kind="gold" n={b.trophies || 0} /></span><span className="lbAw"><CountMark kind="silver" n={b.silver || 0} /></span></>}
       </button></li>;
     })}
   </ol>;
@@ -985,12 +1005,13 @@ function Stats({ name }: { name?: string }) {
   const [board, setBoard] = useState<S.Stat[] | null>(null); const [hist, setHist] = useState<S.StatMatch[] | null>(null); const [err, setErr] = useState(false);
   const [tro, setTro] = useState<S.Trophy[]>([]); const [editIc, setEditIc] = useState(false); const [club, setClub] = useClubView();
   const [admin, setAdmin] = useState(!!S.adminKey());
+  const holder = useBelt(club);
   useEffect(() => { setErr(false); setBoard(null); if (name) { setHist(null); S.statsPlayer(name, club).then(setHist).catch(() => setErr(true)); S.playerTrophies(name, club).then(setTro).catch(() => {}); } S.statsBoard(club).then(b => setBoard(rankBoard(b))).catch(() => setErr(true)); }, [name, club]);
   const picker = <ClubSelect id="stats-club" label="Club" value={club} onChange={setClub} />;
   const [tab, setTab] = useState<'players' | 'trophies'>('players');
   if (name) { const k = name.toLowerCase(); const st = board?.find(b => b.k === k);
     return <div className="page"><Header title={st?.nick || st?.name || name} back="stats" />{st?.nick && <p className="muted small realName">Stats under {st.name}</p>}
-      <div className="row playerHead"><Avatar name={st?.name || name} size={64} /><TrophyBadge n={tro.filter(t => t.place !== 'silver').length} big /><SilverBadge n={tro.filter(t => t.place === 'silver').length} big /><PickleBadge n={st?.pickles} big /><button className="ghost small" onClick={() => setEditIc(true)}>Change icon</button></div>
+      <div className="row playerHead"><Avatar name={st?.name || name} size={64} /><BeltMark since={S.beltSince(holder, st?.name, st?.nick, name)} /><TrophyBadge n={tro.filter(t => t.place !== 'silver').length} big /><SilverBadge n={tro.filter(t => t.place === 'silver').length} big /><PickleBadge n={st?.pickles} big /><button className="ghost small" onClick={() => setEditIc(true)}>Change icon</button></div>
       {picker}
       <div className="card trophyCase" aria-label="Trophy case"><div className="row between"><h2>Trophy case</h2><span className="row" style={{ gap: '.35rem' }}><span className="trophyCount big">🏆 x{tro.filter(t => t.place !== 'silver').length}</span><SilverBadge n={tro.filter(t => t.place === 'silver').length} big /></span></div>
         {tro.length ? <ul className="trophyList">{tro.map(t => <li key={t.code + (t.place || 'gold')} className="trophyItem"><span aria-hidden="true">{t.place === 'silver' ? '🥈' : '🏆'}</span><span className="trophyItemBody"><b>{t.ev_name}</b><span className="muted small">{t.place === 'silver' ? '2nd' : '1st'} · {fmtWhen(t.date).date} · {fmtWhen(t.date).day}</span></span></li>)}</ul>
@@ -1008,9 +1029,9 @@ function Stats({ name }: { name?: string }) {
     {err && <p className="warn">Couldn't load stats (offline?).</p>}{!board && !err && <p className="muted">Loading…</p>}
     {board?.length === 0 && <div className="card empty"><b>No scored games yet</b><p className="muted">Results are added when a match is completed.</p></div>}
     <div className="row statTabs" role="tablist">{(['players', 'trophies'] as const).map(t => <button key={t} role="tab" aria-selected={tab === t} className={'chip ' + (tab === t ? 'on' : '')} onClick={() => setTab(t)}>{t === 'players' ? 'Players' : '🏆 Trophies'}</button>)}</div>
-    {board && tab === 'trophies' && (() => { const tb = board.filter(b => b.trophies || b.silver).sort((a, b) => (b.trophies || 0) - (a.trophies || 0) || (b.silver || 0) - (a.silver || 0) || b.wins - a.wins); return tb.length ? <LeaderList rows={tb} mode="trophies" />
+    {board && tab === 'trophies' && (() => { const tb = board.filter(b => b.trophies || b.silver).sort((a, b) => (b.trophies || 0) - (a.trophies || 0) || (b.silver || 0) - (a.silver || 0) || b.wins - a.wins); return tb.length ? <LeaderList rows={tb} mode="trophies" holder={holder} />
       : <div className="card empty"><b>No trophies yet{club !== S.SC ? ' for ' + club : ''}</b><p className="muted">Finish a tracked game. 1st place wins gold and 2nd place wins silver.</p></div>; })()}
-    {board && board.length > 0 && tab === 'players' && <LeaderList rows={board} mode="players" />}
+    {board && board.length > 0 && tab === 'players' && <LeaderList rows={board} mode="players" holder={holder} />}
     {board && board.length > 0 && tab === 'players' && <p className="muted small">Ranked by win %, then point differential, then games played.</p>}
     <p className="muted small">Completed matches only (in-progress matches count once their host ends them). Matched by name, not case-sensitive.</p>
     {admin && <PossibleDupes club={club} onMerged={() => { S.statsBoard(club).then(b => setBoard(rankBoard(b))).catch(() => {}); }} />}

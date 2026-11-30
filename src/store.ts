@@ -135,6 +135,29 @@ export interface Stat { k: string; name: string; nick?: string | null; games: nu
 export interface StatMatch { id: string; code: string; ev_name: string; date: string; an: string[]; bn: string[]; sa: number; sb: number }
 const q = () => (testMode() ? '&test=1' : '');
 export async function statsBoard(club = SC): Promise<Stat[]> { const r = await fetch(`${API}/stats?x=1${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).players; }
+export interface BeltHolder { k: string; name: string; since: string; keys?: string[] }
+let beltMem: { key: string; at: number; row: BeltHolder | null } | null = null;
+const beltKey = (club: string) => (club || SC).trim().toLowerCase() + (testMode() ? ':t' : '');
+export const beltNow = (club = SC): BeltHolder | null => (beltMem && beltMem.key === beltKey(club) ? beltMem.row : null);
+/** Current lineal belt holder for a club. Recomputed on the server from match history. */
+export async function loadBelt(club = SC): Promise<BeltHolder | null> {
+  const key = beltKey(club);
+  if (beltMem && beltMem.key === key && Date.now() - beltMem.at < 30000) return beltMem.row;
+  const r = await fetch(`${API}/belt?x=1${q()}&club=${encodeURIComponent(club || SC)}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const row = ((await r.json()).holder || null) as BeltHolder | null;
+  beltMem = { key, at: Date.now(), row };
+  return row;
+}
+const beltName = (n?: string | null) => (n || '').trim().replace(/\s+/g, ' ').toLowerCase().replace(/\s*\(for .+\)\s*$/, '').trim();
+/** Since-date when any of these labels is the holder (real name, nickname, or alias). Blank otherwise. */
+export function beltSince(holder: BeltHolder | null, ...names: (string | null | undefined)[]): string {
+  if (!holder) return '';
+  const keys = new Set((holder.keys && holder.keys.length ? holder.keys : [holder.k]).map(k => k.trim().toLowerCase()));
+  keys.add(holder.k);
+  for (const n of names) { const t = beltName(n); if (t && keys.has(t)) return holder.since; }
+  return '';
+}
 export async function statsPlayer(name: string, club = SC): Promise<StatMatch[]> { const r = await fetch(`${API}/stats/player?name=${encodeURIComponent(name)}${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).matches; }
 export const isOrg = (code: string) => LS.getItem('pb:org:' + code) === '1';
 export const setOrg = (code: string) => LS.setItem('pb:org:' + code, '1');

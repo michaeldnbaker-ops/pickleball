@@ -232,6 +232,10 @@ img.badge{border-radius:50%;object-fit:contain;display:inline-block}
 .pickleCount.big{font-size:1.25rem;padding:.2rem .7rem}
 .silverWin{font-size:1.15rem;font-weight:700;text-align:center;border:2px solid #8ea0b8;background:#1a2230}
 .pickleBadge,.silverBadge,.trophyBadge{margin-left:.3rem}
+.beltMark{display:inline-flex;align-items:center;margin-left:.28rem;vertical-align:-.1em;line-height:0;flex:none}
+.beltMark svg{display:block}
+.lbAw .beltMark{margin-left:0}
+.card.match.tight .beltMark svg{width:15px;height:9px}
 .pts .pickleBadge{margin-left:.35rem}
 .uploadBtn{border:1px solid #33456b;border-radius:14px;padding:.8rem .5rem;background:#22304d;font-weight:700}
 .addPastBtn{width:100%;margin:.6rem 0}
