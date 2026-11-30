@@ -136,6 +136,11 @@ ol.lb.trophyBoard{grid-template-columns:1.3rem minmax(0,1fr) 3.5rem 3.5rem}
 button.lbRow{min-height:0;padding:4px;border:none;border-radius:0;border-bottom:1px solid var(--line);background:transparent;font-size:.8rem;font-weight:600;text-align:left}
 ol.lb li:last-child button.lbRow{border-bottom:none}
 .lbRank{font-weight:800;font-variant-numeric:tabular-nums;color:var(--mut);text-align:right;font-size:.75rem}
+.lbWho{display:flex;align-items:center;min-width:0;gap:2px;overflow:hidden}
+.lbWho .lbName{flex:0 1 auto;max-width:100%}
+.lbWho:has(.beltMark) .lbName{max-width:calc(100% - 15px)}
+.lbWho .beltMark{margin:0}
+.lbWho .beltMark svg{width:13px;height:8px}
 .lbName{display:block;min-width:0;max-width:100%;font-weight:700;font-size:.86rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:clip}
 .lbName.sm{font-size:.74rem}
 .lbWl,.lbPct,.lbDiff{font-variant-numeric:tabular-nums;font-weight:700;text-align:right;white-space:nowrap;font-size:.78rem}
@@ -234,7 +239,6 @@ img.badge{border-radius:50%;object-fit:contain;display:inline-block}
 .pickleBadge,.silverBadge,.trophyBadge{margin-left:.3rem}
 .beltMark{display:inline-flex;align-items:center;margin-left:.28rem;vertical-align:-.1em;line-height:0;flex:none}
 .beltMark svg{display:block}
-.lbAw .beltMark{margin-left:0}
 .card.match.tight .beltMark svg{width:15px;height:9px}
 .pts .pickleBadge{margin-left:.35rem}
 .uploadBtn{border:1px solid #33456b;border-radius:14px;padding:.8rem .5rem;background:#22304d;font-weight:700}

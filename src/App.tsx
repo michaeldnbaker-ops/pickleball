@@ -987,16 +987,17 @@ function LeaderList({ rows, mode, holder }: { rows: S.Stat[]; mode: 'players' | 
     </div></li>
     {rows.map((b, i) => {
       const pct = b.games ? Math.round(100 * b.wins / b.games) + '%' : '–';
+      const since = S.beltSince(holder || null, b.name, b.nick, b.k);
       return <li key={b.k} className="lbSlot"><button type="button" className="lbRow" onClick={() => go('stats/' + encodeURIComponent(b.k))}>
         <span className="lbRank">{i + 1}</span>
-        <FitName name={b.nick ? (S.adminKey() ? `${b.nick} (${b.name})` : b.nick) : b.name} />
+        <span className="lbWho"><FitName name={b.nick ? (S.adminKey() ? `${b.nick} (${b.name})` : b.nick) : b.name} /><BeltMark since={since} /></span>
         {players && <span className="lbWl" aria-label={b.wins + ' wins, ' + b.losses + ' losses'}>{b.wins}-{b.losses}</span>}
         {players && <span className="lbPct">{pct}</span>}
         {players && <span className="lbGp" aria-label={b.games + ' games played'}>{b.games}</span>}
         {players && <span className="lbDiff">{(b.diff > 0 ? '+' : '') + b.diff}</span>}
         {players
-          ? <span className="lbAw"><BeltMark since={S.beltSince(holder || null, b.name, b.nick, b.k)} /><CountMark kind="gold" n={b.trophies || 0} /><CountMark kind="silver" n={b.silver || 0} /><CountMark kind="pickle" n={b.pickles || 0} /></span>
-          : <><span className="lbAw"><BeltMark since={S.beltSince(holder || null, b.name, b.nick, b.k)} /><CountMark kind="gold" n={b.trophies || 0} /></span><span className="lbAw"><CountMark kind="silver" n={b.silver || 0} /></span></>}
+          ? <span className="lbAw"><CountMark kind="gold" n={b.trophies || 0} /><CountMark kind="silver" n={b.silver || 0} /><CountMark kind="pickle" n={b.pickles || 0} /></span>
+          : <><span className="lbAw"><CountMark kind="gold" n={b.trophies || 0} /></span><span className="lbAw"><CountMark kind="silver" n={b.silver || 0} /></span></>}
       </button></li>;
     })}
   </ol>;
