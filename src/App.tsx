@@ -155,11 +155,11 @@ function TrophyBadge({ n, big }: { n?: number; big?: boolean }) { return n ? <sp
 function SilverBadge({ n, big }: { n?: number; big?: boolean }) { return n ? <span className={'silverCount' + (big ? ' big' : '')} aria-label={n + (n === 1 ? ' silver trophy' : ' silver trophies')}>🥈 x{n}</span> : null; }
 function PickleBadge({ n, big }: { n?: number; big?: boolean }) { return n ? <span className={'pickleCount' + (big ? ' big' : '')} aria-label={n + (n === 1 ? ' pickle' : ' pickles')}>🥒 x{n}</span> : null; }
 const beltDate = (iso: string) => { const [y, m, d] = (iso || '').slice(0, 10).split('-').map(Number); if (!y || !m || !d) return ''; return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1] + ' ' + d + ', ' + y; };
-/** Small championship belt in the club colors. Icon only. */
+/** Championship belt: white strap, red side plates, blue center. Icon only. */
 function BeltMark({ since }: { since?: string }) {
   if (!since) return null;
   const label = 'Belt holder since ' + beltDate(since);
-  return <span className="beltMark" title={label} aria-label={label}><svg viewBox="0 0 28 16" width="18" height="11" aria-hidden="true"><rect x="0.6" y="5" width="26.8" height="6" rx="2" fill="#141929" stroke="#9DC4E4" strokeWidth="1" /><rect x="4.5" y="3.4" width="4.6" height="9.2" rx="1" fill="#2E6BB8" stroke="#9DC4E4" strokeWidth="0.8" /><rect x="18.9" y="3.4" width="4.6" height="9.2" rx="1" fill="#2E6BB8" stroke="#9DC4E4" strokeWidth="0.8" /><rect x="10.4" y="1.8" width="7.2" height="12.4" rx="1.4" fill="#7CC242" stroke="#9DC4E4" strokeWidth="0.8" /><circle cx="14" cy="8" r="1.35" fill="#141929" /></svg></span>;
+  return <span className="beltMark" title={label} aria-label={label}><svg viewBox="0 0 44 20" aria-hidden="true"><rect x="0.5" y="7" width="43" height="6" rx="2" fill="#FFFFFF"/><rect x="0.5" y="7" width="43" height="1.3" fill="#C8102E"/><rect x="0.5" y="11.7" width="43" height="1.3" fill="#C8102E"/><rect x="7" y="4.6" width="6" height="10.8" rx="1.2" fill="#C8102E" stroke="#FFFFFF" strokeWidth="0.9"/><rect x="31" y="4.6" width="6" height="10.8" rx="1.2" fill="#C8102E" stroke="#FFFFFF" strokeWidth="0.9"/><rect x="16.2" y="1.2" width="11.6" height="17.6" rx="1.8" fill="#1D4ED8" stroke="#FFFFFF" strokeWidth="1.1"/><circle cx="22" cy="10" r="3.2" fill="#FFFFFF"/><circle cx="22" cy="10" r="1.45" fill="#C8102E"/></svg></span>;
 }
 function useBelt(club?: string) {
   const c = club || S.SC;
