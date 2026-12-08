@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useCal
 import { nameTaken, removePlayer, capOf, isFull, fitCap, CAPS, normName, canonicalName, joinNames, canEditSetup } from './engine/lobby';
 import { suggestName, whyText, matchText, type AliasWhy } from './engine/names';
 import { shown, EventT, Round, Format, Player, Match, nextRound, nextPlayoffRound, standings, teamStandings, toCSV, scored, unscoredCourts, courtName, courtLabel, courtsText, courtList, ensurePlan, takeNextRound, newClub, setClubSlot, clubReady, clubStandings, trophyPodium, pickleCounts, rankBoard, slotName, subRound, subAt, resultDependent, isLocked, startEvent, startOk, startBlock, addRounds, endEvent, roundsAllScored, unitSize, addActivePlayer, dropPlayer, rosterOpen, appendScoredGame } from './engine/engine';
+import { canFinish } from './engine/host';
 import * as S from './store';
 
 const ICONS: Record<string, string> = {
@@ -475,7 +476,7 @@ function EventView({ code, joining }: { code: string; joining?: boolean }) {
       <b>{roundsAllScored(ev) ? 'All scores are in' : 'Complete this game any time'}</b>
       <p className="muted small">{roundsAllScored(ev) ? (ev.noStats ? 'Lock the standings. This game is not tracked, so it stays out of Overall stats.' : ev.casual ? 'Lock the standings and post stats and pickles. No crowns.' : 'Lock the standings and post stats and pickles.') : 'Unscored games are left out. Tracked games post stats and pickles when you complete.'}</p>
       <button className="big primary" onClick={() => setCompleteAsk(true)}>Complete game</button></div>}
-    {!ev.finished && !isHost(ev, code) && roundsAllScored(ev) && <div className="card hostOnly" role="note"><Icon n="lock" size={18} /> All scores are in. Only {hostName(ev)} (who started the game) can complete it.</div>}
+    {!ev.finished && !isHost(ev, code) && <div className="card hostOnly" role="note"><Icon n="lock" size={18} /> Only {hostName(ev)} (who started the game) can complete it.</div>}
     {tab === 'courts' && <Courts ev={ev} act={act} nm={nm} me={S.getMe(code)} host={isHost(ev, code)} onComplete={() => setCompleteAsk(true)} />}
     {tab === 'me' && <Me ev={ev} code={code} nm={nm} act={act} />}
     {tab === 'schedule' && <Schedule ev={ev} nm={nm} act={act} />}
@@ -519,8 +520,8 @@ function usePullToRefresh(fn: () => void) {
 }
 
 type Act = (fn: (e: EventT) => void) => Promise<void>;
-/** The player who tapped Start is the host: only they can end the game or add rounds. Older games without a starter fall back to the creator's phone. */
-export function isHost(ev: EventT, code: string) { const me = S.getMe(code); if (!ev.startedBy) return S.isOrg(code); if (ev.startedBy === 'organizer') return S.isOrg(code); return !!me && me === ev.startedBy; }
+/** The player who tapped Start is the host: only they can end the game or add rounds. Older games without a starter fall back to the creator's phone. The start phone can still finish when the starter is a player id and this phone never tapped that name. */
+export function isHost(ev: EventT, code: string) { return canFinish(ev.startedBy, S.getMe(code), S.isOrg(code)); }
 const hostName = (ev: EventT) => shown(ev.players.find(p => p.id === ev.startedBy)) || 'the host';
 function currentRound(ev: EventT) { return ev.rounds[ev.rounds.length - 1]; }
 function roundLabel(ev: EventT, idx: number) { const r = ev.rounds[idx]; if (!r.playoff) return 'Round ' + r.n; const po = ev.rounds.filter(x => x.playoff); const left = po[po.indexOf(r)].matches.length; return left === 1 ? 'Final' : left === 2 ? 'Semifinals' : 'Quarterfinals'; }

@@ -7,6 +7,7 @@ import { rosterWrite } from './roster';
 import { listDupes, mergePlayers } from './merge';
 import { PEOPLE_SQL, resolve as resolvePerson, link as linkPerson, rename as renamePerson, setAlias, afterMerge, canonNewPlayers, peopleIn, setNick, cleanNick } from './people';
 import { isScoreAppend } from '../src/engine/engine';
+import { requestCanFinish } from '../src/engine/host';
 import { BELT_SEED_ID, linealBelt } from '../src/engine/belt';
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
 pool.on('error', () => {});
@@ -376,14 +377,13 @@ export default {
         const orgQ = url.searchParams.get('org') === '1';
         const admin = await isAdmin(req);
         const setup = orgQ || admin;
-        const isStarterEarly = !!cur && (cur.startedBy ? (by === cur.startedBy || (cur.startedBy === 'organizer' && orgQ)) : orgQ);
+        const isStarter = !!cur && requestCanFinish(cur.startedBy, by, orgQ);
         // A completed game stays locked, except the host adding scored games after the ones already saved.
-        const append = !!(cur?.finished && body.data?.finished && isStarterEarly && isScoreAppend(cur, body.data));
+        const append = !!(cur?.finished && body.data?.finished && isStarter && isScoreAppend(cur, body.data));
         if (cur?.finished && body.data && !append) return j({ error: 'finished', data: cur }, 409);
         const started = !!cur && (cur.rounds || []).length > 0;
-        // Host: the phone that tapped Start. Older games with no starter treat the creator's phone as host.
-        const isStarter = !!cur && (cur.startedBy ? (by === cur.startedBy || (cur.startedBy === 'organizer' && orgQ)) : orgQ);
-                // Picked courts (by letter) must match the court count; anything malformed is dropped so the game falls back to A, B, C….
+        // Host: the phone that tapped Start, or the phone checked in as that player. Older games with no starter treat the creator's phone as host.
+        // Picked courts (by letter) must match the court count; anything malformed is dropped so the game falls back to A, B, C….
         if (body.data && 'courtSet' in body.data && !validCourtSet(body.data.courtSet, body.data.courts)) delete body.data.courtSet;
         // The player cap: creator before the start, host or creator after. 4/8/12/16, never below who is already in.
         if (cur && body.data) { const c = capChange(cur, body.data, { started, org: setup, host: started && isStarter }); if (c.error) return j({ error: c.error, data: cur }, 409); if (c.max) body.data.maxPlayers = c.max; else delete body.data.maxPlayers; }
