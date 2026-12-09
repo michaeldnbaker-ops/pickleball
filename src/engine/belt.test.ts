@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { goldPlaces, initialsOf, isJB, linealBelt, type BeltRow } from './belt';
+import { goldPlaces, IC_BELT_SEED_ID, initialsOf, isJB, linealBelt, type BeltRow } from './belt';
 
 const row = (code: string, date: string, an: string[], bn: string[], sa: number, sb: number, n = 1, extra: Partial<BeltRow> = {}): BeltRow =>
   ({ id: `${code}:r${n}:1`, code, date, an, bn, sa, sb, ...extra });
@@ -90,5 +90,24 @@ describe('champion belt', () => {
     const saturday = [row('SQ457W', '2026-11-28T13:00', ['Clay Koenig', 'Andrew Joyce'], ['Todd', 'Jeff Stempel'], 11, 6, 1)];
     expect(goldPlaces(tuesday).map(p => p.name)).toEqual(['Jeffrey Boyne']);
     expect(linealBelt([...saturday, ...friday, ...tuesday])).toEqual({ k: 'jeffrey boyne', name: 'Jeffrey Boyne', since: '2026-11-24T16:30' });
+  });
+
+  it('the intercontinental belt is its own line, seeded on its game and passed the same way', () => {
+    const tonight = [
+      row(IC_BELT_SEED_ID, '2026-12-09T17:00', ['Ann', 'Amy'], ['Bob', 'Bea'], 11, 2, 1),
+      row(IC_BELT_SEED_ID, '2026-12-09T17:00', ['Ann', 'Bea'], ['Amy', 'Bob'], 11, 4, 2),
+    ];
+    expect(linealBelt(tonight, IC_BELT_SEED_ID)?.name).toBe('Ann');
+    expect(linealBelt([], IC_BELT_SEED_ID)).toBeNull();
+    const passed = [...tonight,
+      row('NEXT', '2026-12-16T17:00', ['Bob', 'Cat'], ['Ann', 'Dan'], 11, 0, 1),
+      row('NEXT', '2026-12-16T17:00', ['Bob', 'Dan'], ['Ann', 'Cat'], 11, 0, 2),
+    ];
+    expect(linealBelt(passed, IC_BELT_SEED_ID)?.name).toBe('Bob');
+    const quiet = [...tonight, row('OTHER', '2026-12-16T17:00', ['Cat', 'Dan'], ['Eve', 'Fay'], 11, 0, 1)];
+    expect(linealBelt(quiet, IC_BELT_SEED_ID)).toEqual({ k: 'ann', name: 'Ann', since: '2026-12-09T17:00' });
+    const untracked = [...tonight, row('OFF', '2026-12-16T17:00', ['Bob', 'Cat'], ['Ann', 'Dan'], 11, 0, 1, { tracked: false })];
+    expect(linealBelt(untracked, IC_BELT_SEED_ID)?.name).toBe('Ann');
+    expect(linealBelt([...seed(), ...tonight], 'S')?.name).toBe('Ann');
   });
 });

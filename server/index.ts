@@ -7,7 +7,7 @@ import { rosterWrite } from './roster';
 import { listDupes, mergePlayers } from './merge';
 import { PEOPLE_SQL, resolve as resolvePerson, link as linkPerson, rename as renamePerson, setAlias, afterMerge, canonNewPlayers, peopleIn, setNick, cleanNick } from './people';
 import { isScoreAppend } from '../src/engine/engine';
-import { BELT_SEED_ID, linealBelt } from '../src/engine/belt';
+import { BELT_SEED_ID, IC_BELT_SEED_ID, linealBelt } from '../src/engine/belt';
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
 pool.on('error', () => {});
 const H = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,PUT,POST,DELETE,OPTIONS', 'access-control-allow-headers': 'content-type, x-admin', 'content-type': 'application/json' };
@@ -187,17 +187,18 @@ export default {
         await ensureStats(); const club = ck(url.searchParams.get('club') || SC);
         const { rows } = await pool.query(`select id, code, date, an, bn, sa, sb, excl from stat_matches
           where (hidden = false or $1) and (lower(coalesce(ca,'Stone Creek')) = $2 or lower(coalesce(cb, ca, 'Stone Creek')) = $2)`, [test, club]);
-        const holder = linealBelt(rows.map(r => ({ id: String(r.id), code: String(r.code), date: String(r.date || ''), an: r.an || [], bn: r.bn || [], sa: r.sa, sb: r.sb, excl: r.excl || [] })), BELT_SEED_ID);
-        const keys = new Set<string>();
-        if (holder) {
-          keys.add(holder.k);
-          const people = await pool.query('select nick, aliases from people where club=$1 and lower(name)=$2 and (hidden = false or $3)', [club, holder.k, test]);
+        const mapped = rows.map(r => ({ id: String(r.id), code: String(r.code), date: String(r.date || ''), an: r.an || [], bn: r.bn || [], sa: r.sa, sb: r.sb, excl: r.excl || [] }));
+        const withKeys = async (h: { k: string; name: string; since: string } | null) => {
+          if (!h) return null;
+          const keys = new Set<string>([h.k]);
+          const people = await pool.query('select nick, aliases from people where club=$1 and lower(name)=$2 and (hidden = false or $3)', [club, h.k, test]);
           for (const p of people.rows) {
             const nick = String(p.nick || '').trim().toLowerCase(); if (nick) keys.add(nick);
             for (const a of (p.aliases || []) as string[]) { const k = String(a || '').trim().toLowerCase(); if (k) keys.add(k); }
           }
-        }
-        return j({ seed: BELT_SEED_ID, holder: holder ? { ...holder, keys: [...keys] } : null });
+          return { ...h, keys: [...keys] };
+        };
+        return j({ seed: BELT_SEED_ID, holder: await withKeys(linealBelt(mapped, BELT_SEED_ID)), icSeed: IC_BELT_SEED_ID, ic: await withKeys(linealBelt(mapped, IC_BELT_SEED_ID)) });
       }
       if (url.pathname === '/stats/player' && req.method === 'GET') {
         await ensureStats(); const k = (url.searchParams.get('name') || '').trim().toLowerCase(); const club = ck(url.searchParams.get('club') || SC);
