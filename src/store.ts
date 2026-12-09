@@ -136,19 +136,24 @@ export interface StatMatch { id: string; code: string; ev_name: string; date: st
 const q = () => (testMode() ? '&test=1' : '');
 export async function statsBoard(club = SC): Promise<Stat[]> { const r = await fetch(`${API}/stats?x=1${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).players; }
 export interface BeltHolder { k: string; name: string; since: string; keys?: string[] }
-let beltMem: { key: string; at: number; row: BeltHolder | null } | null = null;
+export interface Belts { holder: BeltHolder | null; ic: BeltHolder | null }
+let beltMem: { key: string; at: number; row: Belts } | null = null;
 const beltKey = (club: string) => (club || SC).trim().toLowerCase() + (testMode() ? ':t' : '');
-export const beltNow = (club = SC): BeltHolder | null => (beltMem && beltMem.key === beltKey(club) ? beltMem.row : null);
-/** Current lineal belt holder for a club. Recomputed on the server from match history. */
-export async function loadBelt(club = SC): Promise<BeltHolder | null> {
+const emptyBelts = (): Belts => ({ holder: null, ic: null });
+export const beltsNow = (club = SC): Belts => (beltMem && beltMem.key === beltKey(club) ? beltMem.row : emptyBelts());
+export const beltNow = (club = SC): BeltHolder | null => beltsNow(club).holder;
+/** Heavyweight and Intercontinental holders. Recomputed on the server from match history. */
+export async function loadBelts(club = SC): Promise<Belts> {
   const key = beltKey(club);
   if (beltMem && beltMem.key === key && Date.now() - beltMem.at < 30000) return beltMem.row;
   const r = await fetch(`${API}/belt?x=1${q()}&club=${encodeURIComponent(club || SC)}`, { cache: 'no-store' });
   if (!r.ok) throw new Error('HTTP ' + r.status);
-  const row = ((await r.json()).holder || null) as BeltHolder | null;
+  const body = await r.json();
+  const row = { holder: (body.holder || null) as BeltHolder | null, ic: (body.ic || null) as BeltHolder | null };
   beltMem = { key, at: Date.now(), row };
   return row;
 }
+export async function loadBelt(club = SC): Promise<BeltHolder | null> { return (await loadBelts(club)).holder; }
 const beltName = (n?: string | null) => (n || '').trim().replace(/\s+/g, ' ').toLowerCase().replace(/\s*\(for .+\)\s*$/, '').trim();
 /** Since-date when any of these labels is the holder (real name, nickname, or alias). Blank otherwise. */
 export function beltSince(holder: BeltHolder | null, ...names: (string | null | undefined)[]): string {

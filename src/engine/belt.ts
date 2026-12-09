@@ -27,6 +27,8 @@ export interface BeltHolder {
  * The most recent tracked game is Saturday 11.28.26 (SQ457W); its gold is Clay Koenig, and Boyne did not play it, so it does not take the belt.
  * Friday 11.27.26 did not include him either. The belt is replayed forward from this seed, so a later score edit recomputes the holder. */
 export const BELT_SEED_ID = 'ZJGHWY';
+/** Intercontinental belt. Seeded on Wed 12/9/2026 5 PM ("Hump day 12.9.26"), then passed with the same lineal rule as the heavyweight belt: the gold finisher of that game takes it, and it moves only when that holder plays a later tracked game. */
+export const IC_BELT_SEED_ID = 'VUPY22';
 
 const keyOf = (n: string) => (n || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
