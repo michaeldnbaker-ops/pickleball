@@ -7,8 +7,10 @@
 h1,h2,h3,.wordmark,.rtitle h2,.courtHead,.big,.huge,.tabs button{font-family:'Montserrat Variable',Montserrat,'Inter Variable',system-ui,sans-serif}
 .page{width:100%;margin:0 auto;padding:calc(env(safe-area-inset-top) + var(--sp)) 16px 40px}@media(min-width:700px){.page{max-width:640px}}
 .withtabs{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
-header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;background:#0F1422;border-bottom:2px solid var(--sky);color:var(--fg);margin:calc(-1 * (env(safe-area-inset-top) + var(--sp))) -16px 12px;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;box-shadow:0 1px 0 rgba(0,0,0,.08)}
-header h1{font-size:1.25rem;margin:0;font-weight:800;letter-spacing:-.2px}header .muted{color:var(--mut)}header button.ghost{color:var(--fg)}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:4px;background:#0F1422;border-bottom:2px solid var(--sky);color:var(--fg);margin:calc(-1 * (env(safe-area-inset-top) + var(--sp))) -16px 8px;padding:calc(env(safe-area-inset-top) + 2px) 8px 2px;box-shadow:0 1px 0 rgba(0,0,0,.08)}
+header h1{flex:1;min-width:0;font-size:1rem;margin:0;font-weight:700;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}header .muted{color:var(--mut)}header button.ghost{color:var(--fg);min-height:44px;min-width:44px;padding:0 6px;flex:none;display:grid;place-items:center}
+header.gameBar{flex-wrap:nowrap}
+header.gameBar h1{font-size:.95rem}
 .grow{flex:1;min-width:0}
 h2{font-size:1.1rem;margin:20px 0 8px;font-weight:800}h3{margin:12px 0 6px}
 label{display:block;margin:16px 0 6px;color:var(--fg);font-weight:600;font-size:.95rem}
@@ -162,6 +164,7 @@ button.notYou{font-size:.95rem;min-height:44px;padding:6px 0;color:var(--skyText
 .shareRow{gap:10px}.shareRow>button{margin:10px 0}
 .hdrShare{color:var(--fg);display:grid;place-items:center;min-width:44px}
 .linkBox{font-family:ui-monospace,Menlo,monospace;font-size:.95rem;background:var(--skySoft);border:1px solid var(--skyLt);border-radius:10px;padding:10px 12px;word-break:break-all;text-align:center}
+.shareCode{text-align:center;margin:0 0 8px}
 .ico{flex:none;vertical-align:-.2em;display:inline-block}.big .ico,.huge .ico,button .ico{margin-right:6px}
 .tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}.tabs button .ico,.tabs .ballIcon{margin:0;width:22px;height:22px}
 .tabs button.on .ico{color:var(--skyText)}.youIn .ico{color:var(--green)}[role=alertdialog] h2 .ico{color:var(--warn)}

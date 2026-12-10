@@ -495,7 +495,7 @@ function EventView({ code, joining }: { code: string; joining?: boolean }) {
     return <Started ev={ev} code={code} onPick={enter} />;
   }
   return <div className="page withtabs">
-    <header><button className="ghost" onClick={() => go('')}>‹</button><Logo size={34} /><div className="grow"><h1>{ev.name}</h1><div className="muted small">{fmtName(ev.format)} · {ev.place} · code <b>{code}</b></div></div>
+    <header className="gameBar"><button className="ghost" onClick={() => go('')} aria-label="Back">‹</button><h1 title={ev.name}>{ev.name}</h1>
       <button className="ghost hdrShare" onClick={() => shareGame(ev, code, () => setSharing(true))} aria-label="Share game"><ShareIcon /></button>
       <button className="ghost refresh" onClick={refresh} aria-label="Refresh">{loading ? '…' : <Icon n="refresh" size={22} />}</button></header>
     {sharing && <ShareGame ev={ev} code={code} onClose={() => setSharing(false)} />}
@@ -830,7 +830,8 @@ function Lobby({ ev, code, act, refresh, loading }: { ev: EventT; code: string; 
   const canRename = org || !!S.adminKey(); const [renaming, setRenaming] = useState<string | null>(null);
   const saveName = () => { const n = (renaming || '').trim().replace(/\s+/g, ' ').slice(0, 60); setRenaming(null); if (!n || n === ev.name) return; act(e => { if (!e.rounds.length) e.name = n; }); };
   return <div className="page">
-    <header><button className="ghost" onClick={() => go('')} aria-label="Back">‹</button><div className="grow"><h1>{ev.name}</h1><div className="muted small">{fmtName(ev.format)} · code <b>{code}</b></div></div>
+    <header className="gameBar"><button className="ghost" onClick={() => go('')} aria-label="Back">‹</button><h1 title={ev.name}>{ev.name}</h1>
+      <button className="ghost hdrShare" onClick={() => shareGame(ev, code, () => setSharing(true))} aria-label="Share game"><ShareIcon /></button>
       <button className="ghost refresh" onClick={refresh} aria-label="Refresh">{loading ? '…' : <Icon n="refresh" size={22} />}</button></header>
     {canRename && (renaming === null ? <button className="ghost small editName" onClick={() => setRenaming(ev.name)}>Edit name</button>
       : <div className="card nameEdit"><label htmlFor="lobby-name">Game name</label><input id="lobby-name" autoFocus maxLength={60} value={renaming} onChange={e => setRenaming(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') saveName(); if (e.key === 'Escape') setRenaming(null); }} />
@@ -1100,6 +1101,7 @@ function ShareGame({ code, onClose }: { ev?: EventT; code: string; onClose: () =
   const copy = async () => { try { await navigator.clipboard.writeText(url); } catch { const t = document.createElement('textarea'); t.value = url; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); } setCopied(true); };
   return <div className="sheetBg" onClick={onClose}><div className="sheet shareSheet" role="dialog" aria-modal="true" aria-labelledby="sh-t" onClick={e => e.stopPropagation()}>
     <h2 id="sh-t">Share game</h2>
+    <p className="muted small shareCode">Code {code}</p>
     <div className="linkBox" data-testid="share-link">{url}</div>
     <button className="big primary" onClick={copy}>{copied ? 'Link copied' : <><Icon n="copy" /> Copy link</>}</button>
     <button className="big" onClick={onClose}>Done</button>
