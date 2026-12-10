@@ -604,7 +604,7 @@ test('courts display as letters (A, B, C); stored court numbers unchanged', asyn
   await startGame(page);
   await expect(page.locator('.courtHead .court')).toHaveText(['Court A', 'Court B', 'Court C']);
   await page.screenshot({ path: '/workspace/shot-court-letters-local.png' });
-  const code = (await page.locator('header .small b').first().textContent())!.trim();
+  const code = page.url().split('/e/')[1].split('/')[0];
   const ev = (await (await page.request.get(API + '/e/' + code)).json()).data;
   expect(ev.rounds[0].matches.map((m: { court: number }) => m.court)).toEqual([1, 2, 3]);
 });
