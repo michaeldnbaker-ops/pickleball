@@ -146,7 +146,7 @@ ol.lb li:last-child button.lbRow{border-bottom:none}
 .lbIc svg{width:13px;height:8px}
 .lbWho .lbName{flex:0 1 auto;min-width:0;width:auto;max-width:none}
 .lbWho .beltMark{margin:0}
-.lbWho .beltMark svg{width:13px;height:8px}
+.lbWho .beltMark svg{width:24px;height:11px}
 .lbName{display:block;min-width:0;font-weight:700;font-size:.86rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:clip}
 .lbName.sm{font-size:.74rem}
 .lbWl,.lbPct,.lbDiff{font-variant-numeric:tabular-nums;font-weight:700;text-align:right;white-space:nowrap;font-size:.78rem}
@@ -246,7 +246,9 @@ img.badge{border-radius:50%;object-fit:contain;display:inline-block}
 .pickleBadge,.silverBadge,.trophyBadge{margin-left:.3rem}
 .beltMark,.icBelt{display:inline-flex;align-items:center;margin-left:.28rem;vertical-align:-.1em;line-height:0;flex:none}
 .beltMark svg,.icBelt svg{display:block}
-.card.match.tight .beltMark svg,.card.match.tight .icBelt svg{width:15px;height:9px}
+.beltMark svg{width:30px;height:14px}
+.card.match.tight .beltMark svg{width:24px;height:11px}
+.card.match.tight .icBelt svg{width:15px;height:9px}
 .pts .pickleBadge{margin-left:.35rem}
 .uploadBtn{border:1px solid #33456b;border-radius:14px;padding:.8rem .5rem;background:#22304d;font-weight:700}
 .addPastBtn{width:100%;margin:.6rem 0}
