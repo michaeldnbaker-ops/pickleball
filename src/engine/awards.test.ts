@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { trophyPodium, trophyWinners, pickleCounts, roundsAllScored, type EventT, type Player } from './engine';
+import { isGoldenId, statMatchId, trophyPodium, trophyWinners, pickleCounts, roundsAllScored, type EventT, type Player } from './engine';
 
 const P = (id: string, name: string, guest = false): Player => ({ id, name, ...(guest ? { guest: true } : {}) });
 const base = (over: Partial<EventT> = {}): EventT => ({
@@ -45,6 +45,18 @@ describe('silver trophies and pickles', () => {
     expect(pickleCounts(gold).map(p => ({ name: p.name, n: p.n, g: p.g }))).toEqual([{ name: 'Cat', n: 1, g: 1 }, { name: 'Dan', n: 1, g: 1 }]);
     gold.rounds.push({ n: 2, byes: [], matches: [{ court: 1, a: ['c', 'd'], b: ['a', 'b'], sa: 0, sb: 11 }] });
     expect(pickleCounts(gold).find(p => p.name === 'Cat')).toEqual({ id: 'c', name: 'Cat', n: 2, g: 1 });
+  });
+  it('the listed match id is golden without a flag, and a flag still counts on any other game', () => {
+    expect(isGoldenId('354E6R:r1:2')).toBe(true);
+    expect(isGoldenId('354E6R:r2:2')).toBe(false);
+    expect(isGoldenId('OTHER:r1:1', true)).toBe(true);
+    const listed = base({ id: '354E6R' });
+    listed.rounds[0].matches[0].court = 2;
+    expect(statMatchId(listed, listed.rounds[0], 2)).toBe('354E6R:r1:2');
+    expect(pickleCounts(listed).map(p => p.g)).toEqual([1, 1]);
+    const other = base({ id: 'OTHER' });
+    other.rounds[0].matches[0].court = 2;
+    expect(pickleCounts(other).every(p => p.g === 0)).toBe(true);
   });
   it('all rounds are scored only after the schedule (and a playoff final) is in', () => {
     const e = base({ finished: false, totalRounds: 2 });
