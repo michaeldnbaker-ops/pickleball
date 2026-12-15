@@ -131,8 +131,8 @@ export async function listEvents(): Promise<Listed[]> {
 }
 export const testMode = () => LS.getItem('pb:hidden') === '1';
 
-export interface Stat { k: string; name: string; nick?: string | null; games: number; wins: number; losses: number; pf: number; pa: number; diff: number; events: number; trophies?: number; silver?: number; pickles?: number }
-export interface StatMatch { id: string; code: string; ev_name: string; date: string; an: string[]; bn: string[]; sa: number; sb: number }
+export interface Stat { k: string; name: string; nick?: string | null; games: number; wins: number; losses: number; pf: number; pa: number; diff: number; events: number; trophies?: number; silver?: number; pickles?: number; golden?: number }
+export interface StatMatch { id: string; code: string; ev_name: string; date: string; an: string[]; bn: string[]; sa: number; sb: number; golden?: boolean }
 const q = () => (testMode() ? '&test=1' : '');
 export async function statsBoard(club = SC): Promise<Stat[]> { const r = await fetch(`${API}/stats?x=1${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).players; }
 export interface BeltHolder { k: string; name: string; since: string; keys?: string[] }

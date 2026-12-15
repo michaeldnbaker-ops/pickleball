@@ -6,7 +6,7 @@ import { shouldNotify, noteFor, endpointOk, vapidPublic, notifySubs } from './pu
 import { rosterWrite } from './roster';
 import { listDupes, mergePlayers } from './merge';
 import { PEOPLE_SQL, resolve as resolvePerson, link as linkPerson, rename as renamePerson, setAlias, afterMerge, canonNewPlayers, peopleIn, setNick, cleanNick } from './people';
-import { isScoreAppend } from '../src/engine/engine';
+import { courtList, courtName, isScoreAppend } from '../src/engine/engine';
 import { BELT_SEED_ID, IC_BELT_SEED_ID, linealBelt } from '../src/engine/belt';
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
 pool.on('error', () => {});
@@ -23,6 +23,7 @@ const ensureStats = () => ready ??= pool.query(`create table if not exists stat_
   create table if not exists player_icons(k text primary key, icon text, photo text, owner text not null, v int not null default 1, hidden boolean not null default false, updated_at timestamptz not null default now());
   create table if not exists app_admin(hash text primary key);
   alter table stat_matches add column if not exists ca text; alter table stat_matches add column if not exists cb text;
+  alter table stat_matches add column if not exists golden boolean not null default false;
   alter table trophies add column if not exists club text;
   alter table trophies add column if not exists place text not null default 'gold';
   create table if not exists clubs(k text primary key, name text not null, hidden boolean not null default false, created_at timestamptz not null default now());
@@ -33,7 +34,7 @@ const ensureStats = () => ready ??= pool.query(`create table if not exists stat_
   alter table push_subs add column if not exists last_at timestamptz;
   ${PEOPLE_SQL}`).catch(e => { ready = null; throw e; });
 
-interface M { court: number; a: string[]; b: string[]; sa?: number; sb?: number }
+interface M { court: number; a: string[]; b: string[]; sa?: number; sb?: number; golden?: boolean }
 interface R { n: number; matches: M[]; playoff?: boolean }
 interface X { slot: string; from: number; name: string | null }
 interface Ev { clubName?: string; club?: { home?: string; away?: string }; trophy?: boolean; casual?: boolean; noStats?: boolean; finished?: boolean; addedLater?: boolean; totalRounds?: number; active?: string[]; startedAt?: number; startedBy?: string; host?: string; date?: unknown; courts?: unknown; format?: unknown; seeding?: unknown; balanceDupr?: unknown; teams?: string[][]; name?: string; date?: string; hidden?: boolean; maxPlayers?: number; courtSet?: unknown; players?: { id: string; name: string }[]; rounds?: R[]; plan?: R[]; subs?: X[] }
@@ -51,7 +52,7 @@ export function statRows(code: string, ev: Ev): unknown[][] {
       const rn = r.playoff ? 10000 + r.n : r.n; const who = (id: string) => subName(ev.subs, id, rn) ?? (name.get(id) || '?');
       const an = m.a.map(who), bn = m.b.map(who);
       const excl = [...an, ...bn].filter(x => /^guest$/i.test(x.trim()) || guestNames.has(x.trim().toLowerCase())).map(x => x.toLowerCase());
-      rows.push([`${code}:${tag}:${m.court}`, code, ev.name || '', ev.date || '', !!ev.hidden, an.map(x => x.toLowerCase()), bn.map(x => x.toLowerCase()), an, bn, m.sa, m.sb, excl, ca, cb]);
+      rows.push([`${code}:${tag}:${m.court}`, code, ev.name || '', ev.date || '', !!ev.hidden, an.map(x => x.toLowerCase()), bn.map(x => x.toLowerCase()), an, bn, m.sa, m.sb, excl, ca, cb, !!m.golden]);
     }
   }
   return rows;
@@ -63,8 +64,8 @@ async function syncStats(code: string, ev: Ev, replaceAwards = false) {
   const ids = rows.map(r => r[0] as string);
   await syncTrophies(code, ev, rows, replaceAwards);
   await pool.query('delete from stat_matches where code=$1 and not (id = any($2::text[]))', [code, ids]);
-  for (const r of rows) await pool.query(`insert into stat_matches(id,code,ev_name,date,hidden,ak,bk,an,bn,sa,sb,excl,ca,cb) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-    on conflict(id) do update set ev_name=excluded.ev_name, date=excluded.date, hidden=excluded.hidden, ak=excluded.ak, bk=excluded.bk, an=excluded.an, bn=excluded.bn, sa=excluded.sa, sb=excluded.sb, excl=excluded.excl, ca=excluded.ca, cb=excluded.cb, updated_at=now()`, r);
+  for (const r of rows) await pool.query(`insert into stat_matches(id,code,ev_name,date,hidden,ak,bk,an,bn,sa,sb,excl,ca,cb,golden) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+    on conflict(id) do update set ev_name=excluded.ev_name, date=excluded.date, hidden=excluded.hidden, ak=excluded.ak, bk=excluded.bk, an=excluded.an, bn=excluded.bn, sa=excluded.sa, sb=excluded.sb, excl=excluded.excl, ca=excluded.ca, cb=excluded.cb, golden=excluded.golden, updated_at=now()`, r);
 }
 /** Trophy match: regular rounds, most wins then point diff. Everyone tied on both shares the place. Gold is 1st; silver is the next distinct place (none if everyone is tied for 1st). Guests excluded. */
 export function trophyWinners(rows: unknown[][]) {
@@ -118,7 +119,7 @@ function validSubs(xs: unknown, ids: Set<string>) {
 }
 const nn = (s: string) => (s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 function dupCount(ev: Ev) { const act = new Set(ev.active || []); const ps = (ev.players || []).filter(p => act.has(p.id)); return ps.length - new Set(ps.map(p => nn(p.name))).size; }
-const PER = `select k, n, code, date, pf, pa, id from stat_matches m cross join lateral (
+const PER = `select k, n, code, date, pf, pa, id, coalesce(m.golden,false) as golden from stat_matches m cross join lateral (
   select lower(x) k, x n, m.sa pf, m.sb pa, lower(coalesce(m.ca,'Stone Creek')) c from unnest(m.an) x union all select lower(x), x, m.sb, m.sa, lower(coalesce(m.cb,m.ca,'Stone Creek')) from unnest(m.bn) x) s
   where (m.hidden = false or $1) and not (s.k = any(m.excl)) and s.c = $2`;
 
@@ -141,6 +142,39 @@ async function purgeStale() {
       if (u.rowCount) await syncStats(r.code, ev).catch(() => {});
     }
   } catch { /* retried on the next request */ }
+}
+/** Mark one shutout golden (or clear it). Court is the letter on the board ("B") or the match's court slot. Does not change the score. */
+export function setGoldenPickle(code: string, ev: Ev, spec: { round: number; court: number | string; golden?: boolean; playoff?: boolean }): { error: string } | { ev: Ev; id: string; round: number; court: number; letter: string; playoff: boolean; sa: number; sb: number; an: string[]; bn: string[]; was: boolean; golden: boolean } {
+  const courts = Number(ev.courts);
+  const list = courtList({ courts: Number.isFinite(courts) ? courts : 0, courtSet: Array.isArray(ev.courtSet) ? ev.courtSet as number[] : undefined });
+  let slot = 0; let letter = '';
+  if (typeof spec.court === 'string' && /^[A-Za-z]$/.test(spec.court.trim())) {
+    letter = spec.court.trim().toUpperCase();
+    const idx = list.findIndex(n => courtName(n) === letter);
+    if (idx < 0) return { error: 'that court is not in this game' };
+    slot = idx + 1;
+  } else {
+    slot = Number(spec.court);
+    if (!Number.isInteger(slot) || slot < 1 || slot > list.length) return { error: 'bad court' };
+    letter = courtName(list[slot - 1] ?? slot);
+  }
+  const wantPo = !!spec.playoff;
+  if (!(ev.rounds || []).some(r => r.n === spec.round && !!r.playoff === wantPo)) return { error: 'no such round' };
+  const copy: Ev = JSON.parse(JSON.stringify(ev));
+  let po = 0; let found: M | undefined; let tag = '';
+  for (const r of copy.rounds || []) {
+    const t = r.playoff ? 'p' + (++po) : 'r' + r.n;
+    if (r.n === spec.round && !!r.playoff === wantPo) { found = (r.matches || []).find(m => m.court === slot); tag = t; break; }
+  }
+  if (!found || !tag) return { error: 'no such court' };
+  const sa = found.sa, sb = found.sb;
+  if (sa == null || sb == null || !((sa === 0 && sb > 0) || (sb === 0 && sa > 0))) return { error: 'that game is not a pickle' };
+  const was = !!found.golden; const golden = spec.golden !== false;
+  if (golden) found.golden = true; else delete found.golden;
+  const rn = wantPo ? 10000 + spec.round : spec.round;
+  const name = new Map((copy.players || []).map(p => [p.id, (p.name || '').trim()]));
+  const who = (id: string) => subName(copy.subs, id, rn) ?? (name.get(id) || '?');
+  return { ev: copy, id: `${code}:${tag}:${found.court}`, round: spec.round, court: slot, letter, playoff: wantPo, sa, sb, an: found.a.map(who), bn: found.b.map(who), was, golden };
 }
 export default {
   async fetch(req: Request) {
@@ -179,6 +213,7 @@ export default {
           (select count(*)::int from trophies t where t.k = p.k and (t.hidden = false or $1) and lower(coalesce(t.club,'Stone Creek')) = $2 and coalesce(t.place,'gold') = 'gold') trophies,
           (select count(*)::int from trophies t where t.k = p.k and (t.hidden = false or $1) and lower(coalesce(t.club,'Stone Creek')) = $2 and t.place = 'silver') silver,
           sum((pf = 0 and pa > 0)::int)::int pickles,
+          sum((pf = 0 and pa > 0 and golden)::int)::int golden,
           (select nullif(pp.nick,'') from people pp where pp.club = $2 and lower(pp.name) = p.k and (pp.hidden = false or $1) limit 1) nick from p group by k order by wins desc, diff desc, games desc limit ${test ? 3000 : 500}`, [test, club]); // test mode: hidden e2e players pile up
         return j({ players: rows });
       }
@@ -202,7 +237,7 @@ export default {
       }
       if (url.pathname === '/stats/player' && req.method === 'GET') {
         await ensureStats(); const k = (url.searchParams.get('name') || '').trim().toLowerCase(); const club = ck(url.searchParams.get('club') || SC);
-        const { rows } = await pool.query(`select id, code, ev_name, date, an, bn, sa, sb from stat_matches where ($2 or hidden=false) and not ($1 = any(excl))
+        const { rows } = await pool.query(`select id, code, ev_name, date, an, bn, sa, sb, coalesce(golden,false) as golden from stat_matches where ($2 or hidden=false) and not ($1 = any(excl))
           and (($1 = any(ak) and lower(coalesce(ca,'Stone Creek')) = $3) or ($1 = any(bk) and lower(coalesce(cb,ca,'Stone Creek')) = $3)) order by date desc, id desc limit 500`, [k, test, club]);
         const tr = await pool.query(`select code, ev_name, date, w, diff, coalesce(place,'gold') as place from trophies where k=$1 and (hidden=false or $2) and lower(coalesce(club,'Stone Creek')) = $3 order by date desc`, [k, test, club]);
         return j({ matches: rows, trophies: tr.rows });
@@ -324,6 +359,24 @@ export default {
         await addClub(r.ev!.clubName as string, !!r.ev!.hidden).catch(() => {}); if (r.ev!.awayClub) await addClub(r.ev!.awayClub as string, !!r.ev!.hidden).catch(() => {}); await syncStats(code, r.ev as Ev); return j({ ok: true, code });
       }
       if (url.pathname === '/admin' && req.method === 'GET') { await ensureStats(); return j({ admin: await isAdmin(req) }); }
+      if (url.pathname === '/pickle' && req.method === 'POST') {
+        await ensureStats(); if (!(await isAdmin(req))) return j({ error: 'admin only' }, 403);
+        const b = await req.json().catch(() => ({})) as { code?: unknown; round?: unknown; court?: unknown; golden?: unknown; playoff?: unknown; dry?: unknown; preview?: unknown };
+        const code = String(b.code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        if (!/^[A-Z0-9]{4,16}$/.test(code)) return j({ error: 'bad code' }, 400);
+        const round = Number(b.round); if (!Number.isInteger(round) || round < 1) return j({ error: 'bad round' }, 400);
+        if (typeof b.court !== 'number' && typeof b.court !== 'string') return j({ error: 'bad court' }, 400);
+        const { rows } = await pool.query('select data from events where code=$1', [code]);
+        if (!rows[0]) return j({ error: 'not found' }, 404);
+        const hit = setGoldenPickle(code, rows[0].data as Ev, { round, court: b.court, golden: b.golden !== false, playoff: !!b.playoff });
+        if ('error' in hit) return j({ error: hit.error }, 400);
+        const { ev: next, ...out } = hit;
+        const dry = b.dry === true || b.preview === true;
+        if (dry) return j({ ok: true, dry: true, ...out });
+        await pool.query('update events set data=$2, version=version+1, updated_at=now() where code=$1', [code, JSON.stringify(next)]);
+        const u = await pool.query('update stat_matches set golden=$2, updated_at=now() where id=$1', [out.id, out.golden]);
+        return j({ ok: true, dry: false, stats: u.rowCount || 0, ...out });
+      }
       if (url.pathname === '/push/key' && req.method === 'GET') { await ensureStats(); return j({ key: await vapidPublic(pool) }); }
       if (url.pathname === '/push/subscribe' && (req.method === 'POST' || req.method === 'DELETE')) {
         await ensureStats(); const b = await req.json().catch(() => ({})) as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };

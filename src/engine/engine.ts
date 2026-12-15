@@ -3,7 +3,7 @@ export interface Player { id: string; name: string; nick?: string; dupr?: number
 export type Format = 'rotating' | 'mixer' | 'mixed' | 'fixed' | 'kotc' | 'ladder' | 'team' | 'club';
 /** Club vs Club: N fixed 2-player teams per club ('' = empty slot before the start). Home team i stays on court slot i; visitors move one court each round. */
 export interface Club { home: string; away: string; n: number; homeTeams: string[][]; awayTeams: string[][] }
-export interface Match { court: number; a: string[]; b: string[]; sa?: number; sb?: number; team?: [string, string] }
+export interface Match { court: number; a: string[]; b: string[]; sa?: number; sb?: number; team?: [string, string]; golden?: boolean }
 export interface Round { n: number; matches: Match[]; byes: string[]; playoff?: boolean }
 export interface EventT {
   /** Entered after the fact with Add past game (closed on save; edit/delete via /past-game). */
@@ -603,10 +603,10 @@ export function trophyPodium(ev: EventT): { gold: Standing[]; silver: Standing[]
 /** Gold winners only (1st place). */
 export function trophyWinners(ev: EventT) { return trophyPodium(ev).gold; }
 
-/** A pickle is a finished game lost without scoring (11–0, 15–0, or any X–0). One per player on that team. Untracked games and guests award none. */
-export function pickleCounts(ev: EventT): { id: string; name: string; n: number }[] {
+/** A pickle is a finished game lost without scoring (11–0, 15–0, or any X–0). One per player on that team. Untracked games and guests award none. `g` is how many of those were marked golden; they are included in `n`. */
+export function pickleCounts(ev: EventT): { id: string; name: string; n: number; g: number }[] {
   if (ev.noStats) return [];
-  const map = new Map<string, { id: string; name: string; n: number }>();
+  const map = new Map<string, { id: string; name: string; n: number; g: number }>();
   const played = [...ev.rounds, ...(ev.plan || []).filter(r => r.matches.some(m => m.sa != null || m.sb != null))];
   for (const r of played) for (const m of r.matches) {
     if (!scored(m)) continue;
@@ -619,7 +619,7 @@ export function pickleCounts(ev: EventT): { id: string; name: string; n: number 
       if (sn ? isGuest(sn) : (isGuest(orig?.name || '') || !!orig?.guest)) continue;
       const id = sn ? 'sub:' + id0 + ':' + sn.toLowerCase() : id0;
       const name = sn ? slotName(ev, id0, rn) : (shown(orig) || '?');
-      const e = map.get(id) || { id, name, n: 0 }; e.n++; map.set(id, e);
+      const e = map.get(id) || { id, name, n: 0, g: 0 }; e.n++; if (m.golden) e.g++; map.set(id, e);
     }
   }
   return [...map.values()];

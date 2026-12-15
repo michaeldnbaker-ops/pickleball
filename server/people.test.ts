@@ -6,7 +6,7 @@ import { PEOPLE_SQL, resolve, link, rename, setAlias, afterMerge, canonNewPlayer
 import { rewriteNames, type Db } from './merge';
 
 const SCHEMA = `create table events(code text primary key, data jsonb not null, version int not null default 1, updated_at timestamptz default now());
-create table stat_matches(id text primary key, code text not null, ev_name text, date text, hidden boolean not null default false, ak text[] not null, bk text[] not null, an text[] not null, bn text[] not null, sa int not null, sb int not null, updated_at timestamptz not null default now(), excl text[] not null default '{}', ca text, cb text);
+create table stat_matches(id text primary key, code text not null, ev_name text, date text, hidden boolean not null default false, ak text[] not null, bk text[] not null, an text[] not null, bn text[] not null, sa int not null, sb int not null, updated_at timestamptz not null default now(), excl text[] not null default '{}', ca text, cb text, golden boolean not null default false);
 create table trophies(code text not null, k text not null, name text not null, ev_name text, date text, hidden boolean not null default false, w int not null, diff int not null, club text, place text not null default 'gold', primary key(code, k));
 create table player_icons(k text primary key, icon text, photo text, owner text not null, v int not null default 1, hidden boolean not null default false, updated_at timestamptz not null default now());
 ${PEOPLE_SQL}`;
@@ -21,7 +21,7 @@ const wrap = (p: PGlite): Db => ({
 });
 const sync = async (code: string, ev: unknown) => {
   await db.query('delete from stat_matches where code=$1', [code]);
-  for (const r of statRows(code, ev as never)) await db.query('insert into stat_matches(id,code,ev_name,date,hidden,ak,bk,an,bn,sa,sb,excl,ca,cb) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)', r);
+  for (const r of statRows(code, ev as never)) await db.query('insert into stat_matches(id,code,ev_name,date,hidden,ak,bk,an,bn,sa,sb,excl,ca,cb,golden) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)', r);
 };
 const game = async (code: string, names: string[], extra: Record<string, unknown> = {}) => {
   const players = names.map((name, i) => ({ id: 'p' + i, name, src: 'self' }));
