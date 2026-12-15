@@ -250,8 +250,11 @@ img.badge{border-radius:50%;object-fit:contain;display:inline-block}
 .card.match.tight .beltMark svg{width:24px;height:11px}
 .card.match.tight .icBelt svg{width:15px;height:9px}
 .pts .pickleBadge{margin-left:.35rem}
-/* Recolor only. The filter does not change the glyph's box or baseline. */
-.pickleBadge.golden,.pickleCount.golden{filter:sepia(1) saturate(5) hue-rotate(10deg) brightness(1.05)}
+/* Golden pickle sits in the emoji's own box. The hidden glyph keeps the width and baseline. */
+.gPickle,.gPickleLine{position:relative;display:inline-block;vertical-align:baseline;line-height:1}
+.pickleCount .gPickleLine{display:inline;line-height:inherit}
+.gPickleBox{visibility:hidden}
+.gPickleSvg{position:absolute;left:0;top:0;width:100%;height:100%;display:block;overflow:hidden}
 .uploadBtn{border:1px solid #33456b;border-radius:14px;padding:.8rem .5rem;background:#22304d;font-weight:700}
 .addPastBtn{width:100%;margin:.6rem 0}
 .addedLater{background:#5a4a2b;color:#ffe9c2}

@@ -603,7 +603,27 @@ export function trophyPodium(ev: EventT): { gold: Standing[]; silver: Standing[]
 /** Gold winners only (1st place). */
 export function trophyWinners(ev: EventT) { return trophyPodium(ev).gold; }
 
-/** A pickle is a finished game lost without scoring (11–0, 15–0, or any X–0). One per player on that team. Untracked games and guests award none. `g` is how many of those were marked golden; they are included in `n`. */
+/** Stats-row ids that show a golden pickle. Same shape the server uses: CODE:rN:slot or CODE:pN:slot. */
+export const GOLDEN_MATCHES = ['354E6R:r1:2'];
+const GOLDEN_SET = new Set(GOLDEN_MATCHES);
+/** Id for one court in a round. Playoff numbers count playoff rounds in stored order, including the plan. */
+export function statMatchId(ev: Pick<EventT, 'id' | 'rounds' | 'plan'>, round: Round, court: number): string {
+  let po = 0;
+  for (const r of [...ev.rounds, ...(ev.plan || [])]) {
+    if (r.playoff) po++;
+    if (r === round) return `${ev.id}:${r.playoff ? 'p' + po : 'r' + r.n}:${court}`;
+  }
+  return `${ev.id}:${round.playoff ? 'p1' : 'r' + round.n}:${court}`;
+}
+/** Golden if this stats id is listed, or the match (or stats row) was flagged golden. */
+export function isGoldenId(id?: string, flagged?: boolean): boolean {
+  return !!flagged || (!!id && GOLDEN_SET.has(id));
+}
+export function isGoldenMatch(ev: Pick<EventT, 'id' | 'rounds' | 'plan'>, round: Round, m: Match): boolean {
+  return isGoldenId(statMatchId(ev, round, m.court), m.golden);
+}
+
+/** A pickle is a finished game lost without scoring (11–0, 15–0, or any X–0). One per player on that team. Untracked games and guests award none. `g` is how many of those were golden; they are included in `n`. */
 export function pickleCounts(ev: EventT): { id: string; name: string; n: number; g: number }[] {
   if (ev.noStats) return [];
   const map = new Map<string, { id: string; name: string; n: number; g: number }>();
@@ -613,13 +633,14 @@ export function pickleCounts(ev: EventT): { id: string; name: string; n: number;
     const losers = m.sa === 0 ? m.a : m.sb === 0 ? m.b : null;
     if (!losers) continue;
     const rn = subRound(r);
+    const golden = isGoldenMatch(ev, r, m);
     for (const id0 of losers) {
       const sn = subAt(ev, id0, rn);
       const orig = ev.players.find(p => p.id === id0);
       if (sn ? isGuest(sn) : (isGuest(orig?.name || '') || !!orig?.guest)) continue;
       const id = sn ? 'sub:' + id0 + ':' + sn.toLowerCase() : id0;
       const name = sn ? slotName(ev, id0, rn) : (shown(orig) || '?');
-      const e = map.get(id) || { id, name, n: 0, g: 0 }; e.n++; if (m.golden) e.g++; map.set(id, e);
+      const e = map.get(id) || { id, name, n: 0, g: 0 }; e.n++; if (golden) e.g++; map.set(id, e);
     }
   }
   return [...map.values()];
