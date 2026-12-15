@@ -153,7 +153,11 @@ function ClubSelect({ value, onChange, id, label, allowAdd, exclude }: { value: 
 }
 function TrophyBadge({ n, big }: { n?: number; big?: boolean }) { return n ? <span className={'trophyCount' + (big ? ' big' : '')} aria-label={n + (n === 1 ? ' gold trophy' : ' gold trophies')}>🏆 x{n}</span> : null; }
 function SilverBadge({ n, big }: { n?: number; big?: boolean }) { return n ? <span className={'silverCount' + (big ? ' big' : '')} aria-label={n + (n === 1 ? ' silver trophy' : ' silver trophies')}>🥈 x{n}</span> : null; }
-function PickleBadge({ n, big }: { n?: number; big?: boolean }) { return n ? <span className={'pickleCount' + (big ? ' big' : '')} aria-label={n + (n === 1 ? ' pickle' : ' pickles')}>🥒 x{n}</span> : null; }
+function PickleBadge({ n, big, golden }: { n?: number; big?: boolean; golden?: number }) {
+  if (!n) return null;
+  const gold = !!golden && golden === n; const word = gold ? 'golden pickle' : 'pickle';
+  return <span className={'pickleCount' + (big ? ' big' : '') + (gold ? ' golden' : '')} aria-label={n + (n === 1 ? ' ' + word : ' ' + word + 's')}>🥒 x{n}</span>;
+}
 const beltDate = (iso: string) => { const [y, m, d] = (iso || '').slice(0, 10).split('-').map(Number); if (!y || !m || !d) return ''; return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1] + ' ' + d + ', ' + y; };
 /** Championship belt: white strap, red side plates, blue center. Icon only. */
 function BeltMark({ since }: { since?: string }) {
@@ -632,7 +636,7 @@ function CourtCard({ m, nm, onScore, me, label, compact, tight, onName, cn = cou
   const pickled = (pts: number | undefined, opp: number | undefined) => pickles && has && !entering && pts === 0 && (opp ?? 0) > 0;
   const side = (t: string[], v: number | '', set: (n: number | '') => void, pts: number | undefined, opp: number | undefined, win: boolean, tag: string) => <div className={'side ' + (has && !entering ? (win ? 'win' : 'lose') : '') + (me && t.includes(me) ? ' myside' : '')}>
     <div className="names" aria-label={'Team ' + tag}>{t.map(p => onName ? <div key={p}><button className={'nameBtn' + (p === me ? ' meName' : '')} aria-label={'Player ' + nm(p) + ' options'} onClick={() => onName(p)}><Avatar name={nm(p)} size={22} /> {nm(p)}<BeltMark since={belt?.(p)} /><IcBelt since={ic?.(p)} /></button></div> : <div key={p} className={p === me ? 'meName' : ''}><Avatar name={nm(p)} size={22} /> {nm(p)}<BeltMark since={belt?.(p)} /><IcBelt since={ic?.(p)} /></div>)}</div>
-    {entering ? <ScoreBox v={v} set={set} label={'Team ' + tag + ' score'} last={tag === 'B'} onDone={() => { if (a !== '' && b !== '' && a !== b && onScore) { onScore(Number(a), Number(b)); setEdit(false); } }} /> : <div className="pts" aria-label={'Team ' + tag + ' points'}>{pts ?? '–'}{pickled(pts, opp) && <span className="pickleBadge" aria-label="pickle">🥒</span>}</div>}
+    {entering ? <ScoreBox v={v} set={set} label={'Team ' + tag + ' score'} last={tag === 'B'} onDone={() => { if (a !== '' && b !== '' && a !== b && onScore) { onScore(Number(a), Number(b)); setEdit(false); } }} /> : <div className="pts" aria-label={'Team ' + tag + ' points'}>{pts ?? '–'}{pickled(pts, opp) && <span className={'pickleBadge' + (m.golden ? ' golden' : '')} aria-label={m.golden ? 'golden pickle' : 'pickle'}>🥒</span>}</div>}
   </div>;
   return <div className={'card match' + (mine ? ' mine' : '') + (compact ? ' compact' : '') + (tight ? ' tight' : '')}>
     <div className="courtHead"><span className="court">{label ?? 'Court ' + cn(m.court)}</span>{mine && <span className="tag">You &amp; partner</span>}{has && !entering && <span className="final">Final</span>}{tight && onScore && entering && <button className="primary tightSave" disabled={a === '' || b === '' || a === b} onClick={() => { onScore(Number(a), Number(b)); setEdit(false); }}>Save score</button>}</div>
@@ -750,7 +754,7 @@ function Standings({ ev, me }: { ev: EventT; me?: string }) {
   const { holder, ic } = useBelt(evClub(ev));
   const st = standings(ev); const pod = trophyPodium(ev); const tw = pod.gold; const sw = pod.silver;
   const twIds = new Set(tw.map(t => t.id)); const swIds = new Set(sw.map(t => t.id));
-  const pk = Object.fromEntries(pickleCounts(ev).map(p => [p.id, p.n]));
+  const pk = Object.fromEntries(pickleCounts(ev).map(p => [p.id, p]));
   const [tc, setTc] = useState<Record<string, { g: number; s: number }>>({});
   useEffect(() => { const c = ev.format === 'club' && ev.club ? ev.club.home : ev.clubName || S.SC; S.statsBoard(c).then(b => setTc(Object.fromEntries(b.filter(x => x.trophies || x.silver).map(x => [x.k, { g: x.trophies || 0, s: x.silver || 0 }])))).catch(() => {}); }, [ev.finished, ev.clubName, ev.format, ev.club]);
   const teams = unitSize(ev.format) > 1;
@@ -766,7 +770,7 @@ function Standings({ ev, me }: { ev: EventT; me?: string }) {
     {ev.club && <ClubBoard ev={ev} />}
     {teams && !ev.club && <><h3>Teams</h3><table><thead><tr><th>#</th><th>Team</th><th>W</th><th>L</th><th>+/-</th></tr></thead><tbody>{teamStandings(ev).map((t, i) => <tr key={t.id}><td>{i + 1}</td><td>{t.name}</td><td>{t.w}</td><td>{t.l}</td><td>{t.diff}</td></tr>)}</tbody></table><h3>Players</h3></>}
     <table><thead><tr><th>#</th><th>Player</th><th>W</th><th>L</th><th>Win%</th><th>GP</th><th>PF</th><th>PA</th><th>+/-</th></tr></thead>
-      <tbody>{st.map((s, i) => <tr key={s.id} className={s.id === me ? 'meRow' : ''}><td>{i + 1}</td><td><Avatar name={ev.players.find(p => p.id === s.id)?.name || s.name} size={22} /> {s.name}<BeltMark since={S.beltSince(holder, s.name, ev.players.find(p => p.id === s.id)?.name, ev.players.find(p => p.id === s.id)?.nick)} /><IcBelt since={S.beltSince(ic, s.name, ev.players.find(p => p.id === s.id)?.name, ev.players.find(p => p.id === s.id)?.nick)} />{twIds.has(s.id) && <span className="trophyBadge" aria-label="gold">🏆</span>}{swIds.has(s.id) && <span className="silverBadge" aria-label="silver">🥈</span>}{pk[s.id] ? <span className="pickleBadge" aria-label={pk[s.id] === 1 ? 'pickle' : pk[s.id] + ' pickles'}>🥒{pk[s.id] > 1 ? ' x' + pk[s.id] : ''}</span> : null}<TrophyBadge n={life(s.name)?.g} /><SilverBadge n={life(s.name)?.s} />{s.id.startsWith('sub:') ? <span className="wd subTag">sub</span> : !ev.active.includes(s.id) ? <span className="wd">withdrawn</span> : ''}</td><td>{s.w}</td><td>{s.l}</td><td>{s.gp ? Math.round(100 * s.w / s.gp) + '%' : '–'}</td><td>{s.gp}</td><td>{s.pf}</td><td>{s.pa}</td><td>{s.diff > 0 ? '+' : ''}{s.diff}</td></tr>)}</tbody></table>
+      <tbody>{st.map((s, i) => <tr key={s.id} className={s.id === me ? 'meRow' : ''}><td>{i + 1}</td><td><Avatar name={ev.players.find(p => p.id === s.id)?.name || s.name} size={22} /> {s.name}<BeltMark since={S.beltSince(holder, s.name, ev.players.find(p => p.id === s.id)?.name, ev.players.find(p => p.id === s.id)?.nick)} /><IcBelt since={S.beltSince(ic, s.name, ev.players.find(p => p.id === s.id)?.name, ev.players.find(p => p.id === s.id)?.nick)} />{twIds.has(s.id) && <span className="trophyBadge" aria-label="gold">🏆</span>}{swIds.has(s.id) && <span className="silverBadge" aria-label="silver">🥈</span>}{pk[s.id]?.n ? <span className={'pickleBadge' + (pk[s.id].g === pk[s.id].n ? ' golden' : '')} aria-label={pk[s.id].g === pk[s.id].n ? (pk[s.id].n === 1 ? 'golden pickle' : pk[s.id].n + ' golden pickles') : (pk[s.id].n === 1 ? 'pickle' : pk[s.id].n + ' pickles')}>🥒{pk[s.id].n > 1 ? ' x' + pk[s.id].n : ''}</span> : null}<TrophyBadge n={life(s.name)?.g} /><SilverBadge n={life(s.name)?.s} />{s.id.startsWith('sub:') ? <span className="wd subTag">sub</span> : !ev.active.includes(s.id) ? <span className="wd">withdrawn</span> : ''}</td><td>{s.w}</td><td>{s.l}</td><td>{s.gp ? Math.round(100 * s.w / s.gp) + '%' : '–'}</td><td>{s.gp}</td><td>{s.pf}</td><td>{s.pa}</td><td>{s.diff > 0 ? '+' : ''}{s.diff}</td></tr>)}</tbody></table>
     <p className="muted small">Ranked by win %, then point differential, then games played. Playoff games not included. Gold and silver use wins, then point differential.</p>
   </div>;
 }
@@ -974,11 +978,12 @@ function PlayerTools({ club, names, onChanged }: { club: string; names: string[]
       <button disabled={busy || !to.trim()} onClick={rename}>Rename everywhere</button></>}
     {msg && <p role="status">{msg}</p>}</div>;
 }
-function CountMark({ kind, n }: { kind: 'gold' | 'silver' | 'pickle'; n: number }) {
+function CountMark({ kind, n, golden }: { kind: 'gold' | 'silver' | 'pickle'; n: number; golden?: number }) {
   if (!n) return null;
+  const gold = kind === 'pickle' && !!golden && golden === n;
   const icon = kind === 'gold' ? '🏆' : kind === 'silver' ? '🥈' : '🥒';
-  const cls = kind === 'gold' ? 'trophyCount' : kind === 'silver' ? 'silverCount' : 'pickleCount';
-  const word = kind === 'pickle' ? 'pickle' : kind + ' trophy';
+  const cls = (kind === 'gold' ? 'trophyCount' : kind === 'silver' ? 'silverCount' : 'pickleCount') + (gold ? ' golden' : '');
+  const word = kind === 'pickle' ? (gold ? 'golden pickle' : 'pickle') : kind + ' trophy';
   return <span className={cls} aria-label={n + ' ' + word + (n === 1 ? '' : 's')}>{icon} x{n}</span>;
 }
 /** First name plus the last initial, used only when the full name cannot fit on one line. */
@@ -1029,7 +1034,7 @@ function LeaderList({ rows, mode, holder, ic }: { rows: S.Stat[]; mode: 'players
         {players && <span className="lbGp" aria-label={b.games + ' games played'}>{b.games}</span>}
         {players && <span className="lbDiff">{(b.diff > 0 ? '+' : '') + b.diff}</span>}
         {players
-          ? <span className="lbAw"><CountMark kind="gold" n={b.trophies || 0} /><CountMark kind="silver" n={b.silver || 0} /><CountMark kind="pickle" n={b.pickles || 0} /></span>
+          ? <span className="lbAw"><CountMark kind="gold" n={b.trophies || 0} /><CountMark kind="silver" n={b.silver || 0} /><CountMark kind="pickle" n={b.pickles || 0} golden={b.golden} /></span>
           : <><span className="lbAw"><CountMark kind="gold" n={b.trophies || 0} /></span><span className="lbAw"><CountMark kind="silver" n={b.silver || 0} /></span></>}
       </button></li>;
     })}
@@ -1045,7 +1050,7 @@ function Stats({ name }: { name?: string }) {
   const [tab, setTab] = useState<'players' | 'trophies'>('players');
   if (name) { const k = name.toLowerCase(); const st = board?.find(b => b.k === k);
     return <div className="page"><Header title={st?.nick || st?.name || name} back="stats" />{st?.nick && <p className="muted small realName">Stats under {st.name}</p>}
-      <div className="row playerHead"><Avatar name={st?.name || name} size={64} /><BeltMark since={S.beltSince(holder, st?.name, st?.nick, name)} /><IcBelt since={S.beltSince(ic, st?.name, st?.nick, name)} /><TrophyBadge n={tro.filter(t => t.place !== 'silver').length} big /><SilverBadge n={tro.filter(t => t.place === 'silver').length} big /><PickleBadge n={st?.pickles} big /><button className="ghost small" onClick={() => setEditIc(true)}>Change icon</button></div>
+      <div className="row playerHead"><Avatar name={st?.name || name} size={64} /><BeltMark since={S.beltSince(holder, st?.name, st?.nick, name)} /><IcBelt since={S.beltSince(ic, st?.name, st?.nick, name)} /><TrophyBadge n={tro.filter(t => t.place !== 'silver').length} big /><SilverBadge n={tro.filter(t => t.place === 'silver').length} big /><PickleBadge n={st?.pickles} golden={st?.golden} big /><button className="ghost small" onClick={() => setEditIc(true)}>Change icon</button></div>
       {picker}
       <div className="card trophyCase" aria-label="Trophy case"><div className="row between"><h2>Trophy case</h2><span className="row" style={{ gap: '.35rem' }}><span className="trophyCount big">🏆 x{tro.filter(t => t.place !== 'silver').length}</span><SilverBadge n={tro.filter(t => t.place === 'silver').length} big /></span></div>
         {tro.length ? <ul className="trophyList">{tro.map(t => <li key={t.code + (t.place || 'gold')} className="trophyItem"><span aria-hidden="true">{t.place === 'silver' ? '🥈' : '🏆'}</span><span className="trophyItemBody"><b>{t.ev_name}</b><span className="muted small">{t.place === 'silver' ? '2nd' : '1st'} · {fmtWhen(t.date).date} · {fmtWhen(t.date).day}</span></span></li>)}</ul>
@@ -1054,9 +1059,9 @@ function Stats({ name }: { name?: string }) {
       {st && <div className="statGrid">{([['Games', st.games], ['Wins', st.wins], ['Losses', st.losses], ['Win %', st.games ? Math.round(100 * st.wins / st.games) + '%' : '–'], ['Pts for', st.pf], ['Pts against', st.pa], ['+/-', (st.diff > 0 ? '+' : '') + st.diff], ['Events', st.events], ['Gold', st.trophies || 0], ['Silver', st.silver || 0], ['Pickles', st.pickles || 0]] as [string, string | number][]).map(([l, v]) => <div key={l} className="stat"><div className="sv">{v}</div><div className="sl">{l}</div></div>)}</div>}
       <h2>Match history</h2>{err && <p className="warn">Couldn't load stats (offline?).</p>}{!hist && !err && <p className="muted">Loading…</p>}
       {hist?.length === 0 && <p className="muted">No scored games yet.</p>}
-      {hist?.map(m => { const onA = m.an.some(x => x.toLowerCase() === k); const mine = onA ? m.an : m.bn, opp = onA ? m.bn : m.an; const pf = onA ? m.sa : m.sb, pa = onA ? m.sb : m.sa; const won = pf > pa; const d = fmtWhen(m.date); const pickled = pf === 0 && pa > 0;
+      {hist?.map(m => { const onA = m.an.some(x => x.toLowerCase() === k); const mine = onA ? m.an : m.bn, opp = onA ? m.bn : m.an; const pf = onA ? m.sa : m.sb, pa = onA ? m.sb : m.sa; const won = pf > pa; const d = fmtWhen(m.date); const pickled = pf === 0 && pa > 0; const gold = pickled && !!m.golden;
         return <div key={m.id} className="card hist"><div className={'res ' + (won ? 'w' : 'l')}>{won ? 'W' : 'L'}</div><div className="grow"><div className="small muted">{d.date} · {m.ev_name}</div>
-          <div>with <b>{mine.filter(x => x.toLowerCase() !== k).join(' & ') || '—'}</b></div><div>vs <b>{opp.join(' & ')}</b></div></div><div className="hScore">{pf}–{pa}{pickled && <span className="pickleBadge" aria-label="pickle">🥒</span>}</div></div>; })}
+          <div>with <b>{mine.filter(x => x.toLowerCase() !== k).join(' & ') || '—'}</b></div><div>vs <b>{opp.join(' & ')}</b></div></div><div className="hScore">{pf}–{pa}{pickled && <span className={'pickleBadge' + (gold ? ' golden' : '')} aria-label={gold ? 'golden pickle' : 'pickle'}>🥒</span>}</div></div>; })}
     </div>; }
   return <div className="page"><Header title="Overall stats" back="" />
     {picker}

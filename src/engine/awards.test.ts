@@ -41,6 +41,10 @@ describe('silver trophies and pickles', () => {
     expect(pickleCounts(e)).toEqual([]);
     const g = base(); g.players[2].guest = true;
     expect(pickleCounts(g).map(p => p.name)).toEqual(['Dan']);
+    const gold = base(); gold.rounds[0].matches[0].golden = true;
+    expect(pickleCounts(gold).map(p => ({ name: p.name, n: p.n, g: p.g }))).toEqual([{ name: 'Cat', n: 1, g: 1 }, { name: 'Dan', n: 1, g: 1 }]);
+    gold.rounds.push({ n: 2, byes: [], matches: [{ court: 1, a: ['c', 'd'], b: ['a', 'b'], sa: 0, sb: 11 }] });
+    expect(pickleCounts(gold).find(p => p.name === 'Cat')).toEqual({ id: 'c', name: 'Cat', n: 2, g: 1 });
   });
   it('all rounds are scored only after the schedule (and a playoff final) is in', () => {
     const e = base({ finished: false, totalRounds: 2 });
