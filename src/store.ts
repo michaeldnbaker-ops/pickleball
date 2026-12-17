@@ -1,5 +1,6 @@
 import type { EventT, Player } from './engine/engine';
 import { bestNames, normName } from './engine/lobby';
+import { creditBoard, creditMatches, creditTrophies } from './engine/credit';
 export const API = 'https://br-weathered-heart-b520ib6i-pbapi.compute.c-7.us-east-2.aws.neon.tech';
 const LS = localStorage;
 export const uid = () => Math.random().toString(36).slice(2, 10);
@@ -134,7 +135,7 @@ export const testMode = () => LS.getItem('pb:hidden') === '1';
 export interface Stat { k: string; name: string; nick?: string | null; games: number; wins: number; losses: number; pf: number; pa: number; diff: number; events: number; trophies?: number; silver?: number; pickles?: number; golden?: number }
 export interface StatMatch { id: string; code: string; ev_name: string; date: string; an: string[]; bn: string[]; sa: number; sb: number; golden?: boolean }
 const q = () => (testMode() ? '&test=1' : '');
-export async function statsBoard(club = SC): Promise<Stat[]> { const r = await fetch(`${API}/stats?x=1${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).players; }
+export async function statsBoard(club = SC): Promise<Stat[]> { const r = await fetch(`${API}/stats?x=1${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); const body = await r.json(); return creditBoard(body.players, club, !!body.dec10Credited); }
 export interface BeltHolder { k: string; name: string; since: string; keys?: string[] }
 export interface Belts { holder: BeltHolder | null; ic: BeltHolder | null }
 let beltMem: { key: string; at: number; row: Belts } | null = null;
@@ -163,7 +164,7 @@ export function beltSince(holder: BeltHolder | null, ...names: (string | null | 
   for (const n of names) { const t = beltName(n); if (t && keys.has(t)) return holder.since; }
   return '';
 }
-export async function statsPlayer(name: string, club = SC): Promise<StatMatch[]> { const r = await fetch(`${API}/stats/player?name=${encodeURIComponent(name)}${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).matches; }
+export async function statsPlayer(name: string, club = SC): Promise<StatMatch[]> { const r = await fetch(`${API}/stats/player?name=${encodeURIComponent(name)}${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return creditMatches((await r.json()).matches, name, club); }
 export const isOrg = (code: string) => LS.getItem('pb:org:' + code) === '1';
 export const setOrg = (code: string) => LS.setItem('pb:org:' + code, '1');
 export async function listPast(club = SC): Promise<Listed[]> { const r = await fetch(`${API}/past?x=1${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).events; }
@@ -208,7 +209,7 @@ export async function resetIcon(name: string) {
 }
 export async function checkAdmin(key: string) { const r = await fetch(`${API}/admin`, { headers: { 'x-admin': key }, cache: 'no-store' }); return r.ok && !!(await r.json()).admin; }
 export interface Trophy { code: string; ev_name: string; date: string; w: number; diff: number; place?: 'gold' | 'silver' }
-export async function playerTrophies(name: string, club = SC): Promise<Trophy[]> { const r = await fetch(`${API}/stats/player?name=${encodeURIComponent(name)}${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).trophies || []; }
+export async function playerTrophies(name: string, club = SC): Promise<Trophy[]> { const r = await fetch(`${API}/stats/player?name=${encodeURIComponent(name)}${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return creditTrophies((await r.json()).trophies || [], name, club); }
 export interface Dupe { a: string; b: string; why: string; kept: string; reason: string }
 export async function nameDupes(): Promise<Dupe[]> {
   const r = await fetch(`${API}/stats/dupes?x=1${q()}`, { headers: ah(), cache: 'no-store' });

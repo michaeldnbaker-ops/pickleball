@@ -109,4 +109,12 @@ describe('cross-club credit: Dec 10 Franco\'s League Play -> Stone Creek', () =>
     expect((await ids('harold')).length).toBe(0);
     expect((await q(PNEW, ['jeff stempel', false, 'francos'])).length).toBe(3);
   });
+
+  it('shows credited names in their Stone Creek spelling on the player page', async () => {
+    const rows = await q(`select * from (${CREDIT_PLAYER_MATCHES}) x order by id`, ['reid michaelis', false, 'stone creek']);
+    expect(rows.map(r => r.id)).toEqual(['HKVFAR:r6:1', 'HKVFAR:r7:1', 'HKVFAR:r8:1']);
+    for (const r of rows) { expect(r.an).toEqual(['Reid Michaelis', 'George N Landrum']); expect((r.bn as string[]).some(n => n.includes('Micahels') || n === 'George Landrum')).toBe(false); }
+    const jeff = await q(`select * from (${CREDIT_PLAYER_MATCHES}) x where id = '74G2KT:r1:1'`, ['jeff stempel', false, 'stone creek']);
+    expect(jeff[0].an).toEqual(['Jeff Stempel', 'Ray Hebert']); expect(jeff[0].bn).toEqual(['Ryan (FC)', 'Tony (FC)']);
+  });
 });
