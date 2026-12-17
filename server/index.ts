@@ -8,6 +8,7 @@ import { listDupes, mergePlayers } from './merge';
 import { PEOPLE_SQL, resolve as resolvePerson, link as linkPerson, rename as renamePerson, setAlias, afterMerge, canonNewPlayers, peopleIn, setNick, cleanNick } from './people';
 import { courtList, courtName, isScoreAppend } from '../src/engine/engine';
 import { BELT_SEED_ID, IC_BELT_SEED_ID, linealBelt } from '../src/engine/belt';
+import { CREDIT_PER, CREDIT_TROPHIES, CREDIT_PLAYER_MATCHES, CREDIT_PLAYER_TROPHIES } from './credit';
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
 pool.on('error', () => {});
 const H = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,PUT,POST,DELETE,OPTIONS', 'access-control-allow-headers': 'content-type, x-admin', 'content-type': 'application/json' };
@@ -208,10 +209,10 @@ export default {
       }
       if (url.pathname === '/stats' && req.method === 'GET') {
         await ensureStats(); const club = ck(url.searchParams.get('club') || SC);
-        const { rows } = await pool.query(`with p as (${PER}) select k, (array_agg(n order by date desc))[1] as name, count(*)::int games, sum((pf>pa)::int)::int wins, sum((pf<pa)::int)::int losses,
+        const { rows } = await pool.query(`with p as (${PER} union all ${CREDIT_PER}), ct as (${CREDIT_TROPHIES}) select k, (array_agg(n order by date desc))[1] as name, count(*)::int games, sum((pf>pa)::int)::int wins, sum((pf<pa)::int)::int losses,
           sum(pf)::int pf, sum(pa)::int pa, sum(pf-pa)::int diff, count(distinct code)::int events,
-          (select count(*)::int from trophies t where t.k = p.k and (t.hidden = false or $1) and lower(coalesce(t.club,'Stone Creek')) = $2 and coalesce(t.place,'gold') = 'gold') trophies,
-          (select count(*)::int from trophies t where t.k = p.k and (t.hidden = false or $1) and lower(coalesce(t.club,'Stone Creek')) = $2 and t.place = 'silver') silver,
+          (select count(*)::int from trophies t where t.k = p.k and (t.hidden = false or $1) and lower(coalesce(t.club,'Stone Creek')) = $2 and coalesce(t.place,'gold') = 'gold') + coalesce((select sum(n) from ct where ct.k = p.k and ct.place = 'gold'), 0)::int trophies,
+          (select count(*)::int from trophies t where t.k = p.k and (t.hidden = false or $1) and lower(coalesce(t.club,'Stone Creek')) = $2 and t.place = 'silver') + coalesce((select sum(n) from ct where ct.k = p.k and ct.place = 'silver'), 0)::int silver,
           sum((pf = 0 and pa > 0)::int)::int pickles,
           sum((pf = 0 and pa > 0 and golden)::int)::int golden,
           (select nullif(pp.nick,'') from people pp where pp.club = $2 and lower(pp.name) = p.k and (pp.hidden = false or $1) limit 1) nick from p group by k order by wins desc, diff desc, games desc limit ${test ? 3000 : 500}`, [test, club]); // test mode: hidden e2e players pile up
@@ -238,8 +239,10 @@ export default {
       if (url.pathname === '/stats/player' && req.method === 'GET') {
         await ensureStats(); const k = (url.searchParams.get('name') || '').trim().toLowerCase(); const club = ck(url.searchParams.get('club') || SC);
         const { rows } = await pool.query(`select id, code, ev_name, date, an, bn, sa, sb, coalesce(golden,false) as golden from stat_matches where ($2 or hidden=false) and not ($1 = any(excl))
-          and (($1 = any(ak) and lower(coalesce(ca,'Stone Creek')) = $3) or ($1 = any(bk) and lower(coalesce(cb,ca,'Stone Creek')) = $3)) order by date desc, id desc limit 500`, [k, test, club]);
-        const tr = await pool.query(`select code, ev_name, date, w, diff, coalesce(place,'gold') as place from trophies where k=$1 and (hidden=false or $2) and lower(coalesce(club,'Stone Creek')) = $3 order by date desc`, [k, test, club]);
+          and (($1 = any(ak) and lower(coalesce(ca,'Stone Creek')) = $3) or ($1 = any(bk) and lower(coalesce(cb,ca,'Stone Creek')) = $3))
+          union all ${CREDIT_PLAYER_MATCHES} order by date desc, id desc limit 500`, [k, test, club]);
+        const tr = await pool.query(`select code, ev_name, date, w, diff, coalesce(place,'gold') as place from trophies where k=$1 and (hidden=false or $2) and lower(coalesce(club,'Stone Creek')) = $3
+          union all ${CREDIT_PLAYER_TROPHIES} order by date desc`, [k, test, club]);
         return j({ matches: rows, trophies: tr.rows });
       }
       if (url.pathname === '/stats/dupes' && req.method === 'GET') {
