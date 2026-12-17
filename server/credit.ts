@@ -45,7 +45,9 @@ export const CREDIT_TROPHIES = `select cc.dst k, coalesce(t.place,'gold') place,
   group by 1, 2`;
 
 /** Matches of player $1 credited to club $3 (for /stats/player). */
-export const CREDIT_PLAYER_MATCHES = `select m.id, m.code, m.ev_name, m.date, m.an, m.bn, m.sa, m.sb, coalesce(m.golden,false) as golden
+/** Credited names are shown in their club spelling, so the history view finds the player on the right side. */
+const shown = (col: string) => `array(select coalesce((select c2.dst_name from ${CREDIT} c2(club, code, src, dst, dst_name) where c2.club = cc.club and c2.code = m.code and c2.src = lower(u.x) limit 1), u.x) from unnest(m.${col}) with ordinality u(x, i) order by u.i)`;
+export const CREDIT_PLAYER_MATCHES = `select m.id, m.code, m.ev_name, m.date, ${shown('an')} an, ${shown('bn')} bn, m.sa, m.sb, coalesce(m.golden,false) as golden
   from stat_matches m join ${CREDIT} cc(club, code, src, dst, dst_name) on cc.code = m.code
   where ($2 or m.hidden = false) and cc.club = $3 and cc.dst = $1 and not (cc.src = any(m.excl))
     and ((cc.src = any(m.ak) and ${sideA} <> $3) or (cc.src = any(m.bk) and ${sideB} <> $3))

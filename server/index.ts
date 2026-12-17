@@ -8,7 +8,7 @@ import { listDupes, mergePlayers } from './merge';
 import { PEOPLE_SQL, resolve as resolvePerson, link as linkPerson, rename as renamePerson, setAlias, afterMerge, canonNewPlayers, peopleIn, setNick, cleanNick } from './people';
 import { courtList, courtName, isScoreAppend } from '../src/engine/engine';
 import { BELT_SEED_ID, IC_BELT_SEED_ID, linealBelt } from '../src/engine/belt';
-import { CREDIT_PER, CREDIT_TROPHIES, CREDIT_PLAYER_MATCHES, CREDIT_PLAYER_TROPHIES } from './credit';
+import { CREDIT_ON, CREDIT_PER, CREDIT_TROPHIES, CREDIT_PLAYER_MATCHES, CREDIT_PLAYER_TROPHIES } from './credit';
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
 pool.on('error', () => {});
 const H = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,PUT,POST,DELETE,OPTIONS', 'access-control-allow-headers': 'content-type, x-admin', 'content-type': 'application/json' };
@@ -216,7 +216,7 @@ export default {
           sum((pf = 0 and pa > 0)::int)::int pickles,
           sum((pf = 0 and pa > 0 and golden)::int)::int golden,
           (select nullif(pp.nick,'') from people pp where pp.club = $2 and lower(pp.name) = p.k and (pp.hidden = false or $1) limit 1) nick from p group by k order by wins desc, diff desc, games desc limit ${test ? 3000 : 500}`, [test, club]); // test mode: hidden e2e players pile up
-        return j({ players: rows });
+        return j({ players: rows, dec10Credited: CREDIT_ON });
       }
       if (url.pathname === '/belt' && req.method === 'GET') {
         // One lineal holder, recomputed from tracked games. Not a stat: the players payload is unchanged.
