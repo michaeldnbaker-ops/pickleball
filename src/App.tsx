@@ -1052,9 +1052,10 @@ function LeaderList({ rows, mode, holder, ic }: { rows: S.Stat[]; mode: 'players
     })}
   </ol>;
 }
-function Stats({ name }: { name?: string }) {
+function Stats({ name: requestedName }: { name?: string }) {
   const [board, setBoard] = useState<S.Stat[] | null>(null); const [hist, setHist] = useState<S.StatMatch[] | null>(null); const [err, setErr] = useState(false);
   const [tro, setTro] = useState<S.Trophy[]>([]); const [editIc, setEditIc] = useState(false); const [club, setClub] = useClubView();
+  const name = requestedName ? S.stoneCreekStatsName(requestedName, club) : requestedName;
   const [season, setSeason] = useSeasonView();
   const [admin, setAdmin] = useState(!!S.adminKey());
   const isSC = S.isStoneCreek(club);

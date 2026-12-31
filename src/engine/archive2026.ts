@@ -365,8 +365,8 @@ export const STONE_CREEK_2026_BOARD: readonly Stat[] = [
     "nick": null
   },
   {
-    "k": "eric",
-    "name": "Eric",
+    "k": "eric deroche",
+    "name": "Eric Deroche",
     "games": 15,
     "wins": 10,
     "losses": 5,
