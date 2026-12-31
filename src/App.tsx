@@ -203,14 +203,16 @@ function LbIc({ since }: { since?: string }) {
   if (!since) return null;
   return <span ref={ref} className="lbIc" style={{ visibility: 'hidden' }}><IcBelt since={since} /></span>;
 }
-function useBelt(club?: string) {
+function useBelt(club?: string, season?: S.Season) {
   const c = club || S.SC;
-  const [h, setH] = useState<S.Belts>(() => S.beltsNow(c));
-  useEffect(() => { let on = true; S.loadBelts(c).then(x => { if (on) setH(x); }).catch(() => {}); return () => { on = false; }; }, [c]);
+  const [h, setH] = useState<S.Belts>(() => S.beltsNow(c, season));
+  useEffect(() => { let on = true; S.loadBelts(c, season).then(x => { if (on) setH(x); }).catch(() => {}); return () => { on = false; }; }, [c, season]);
   return h;
 }
 const evClub = (ev: EventT) => ev.format === 'club' && ev.club ? ev.club.home : ev.clubName || S.SC;
+const evSeason = (ev: { date?: string }): S.Season => (ev.date && ev.date >= '2027-01-01' ? '2027' : '2026');
 function useClubView(): [string, (c: string) => void] { const [c, setC] = useState(S.clubView()); return [c, (x: string) => { S.setClubView(x); setC(x); }]; }
+function useSeasonView(): [S.Season, (s: S.Season) => void] { const [s, setS] = useState<S.Season>(() => S.seasonView()); return [s, (x: S.Season) => { S.setSeasonView(x); setS(x); }]; }
 function Past() {
   const [list, setList] = useState<S.Listed[] | null>(null); const [err, setErr] = useState(false); const [club, setClub] = useClubView();
   useEffect(() => { setList(null); S.listPast(club).then(setList).catch(() => setErr(true)); }, [club]);
@@ -578,7 +580,7 @@ function allViews(ev: EventT): View[] {
 }
 
 function Courts({ ev, act, me, host, onComplete }: { ev: EventT; act: Act; nm: (id: string) => string; me?: string; host: boolean; onComplete: () => void }) {
-  const { holder, ic } = useBelt(evClub(ev));
+  const { holder, ic } = useBelt(evClub(ev), evSeason(ev));
   const beltFor = (id: string, label: string) => S.beltSince(holder, label, ev.players.find(p => p.id === id)?.name, ev.players.find(p => p.id === id)?.nick);
   const icFor = (id: string, label: string) => S.beltSince(ic, label, ev.players.find(p => p.id === id)?.name, ev.players.find(p => p.id === id)?.nick);
   const views = allViews(ev); const curIdx = ev.rounds.length - 1;
@@ -701,7 +703,7 @@ function FullRound({ ev, me, label, r, nm }: { ev: EventT; me?: string; label: s
   </div>;
 }
 function Schedule({ ev, act }: { ev: EventT; nm: (id: string) => string; act: Act }) {
-  const { holder, ic } = useBelt(evClub(ev));
+  const { holder, ic } = useBelt(evClub(ev), evSeason(ev));
   const beltFor = (id: string, label: string) => S.beltSince(holder, label, ev.players.find(p => p.id === id)?.name, ev.players.find(p => p.id === id)?.nick);
   const icFor = (id: string, label: string) => S.beltSince(ic, label, ev.players.find(p => p.id === id)?.name, ev.players.find(p => p.id === id)?.nick);
   const played = ev.rounds.filter(r => !r.playoff).length;
@@ -759,12 +761,12 @@ function ClubTeams({ ev, act, edit, me }: { ev: EventT; act: Act; edit: boolean;
     <p className="muted small">Empty visitor spots play as guests (not counted in Overall stats).</p></div>;
 }
 function Standings({ ev, me }: { ev: EventT; me?: string }) {
-  const { holder, ic } = useBelt(evClub(ev));
+  const { holder, ic } = useBelt(evClub(ev), evSeason(ev));
   const st = standings(ev); const pod = trophyPodium(ev); const tw = pod.gold; const sw = pod.silver;
   const twIds = new Set(tw.map(t => t.id)); const swIds = new Set(sw.map(t => t.id));
   const pk = Object.fromEntries(pickleCounts(ev).map(p => [p.id, p]));
   const [tc, setTc] = useState<Record<string, { g: number; s: number }>>({});
-  useEffect(() => { const c = ev.format === 'club' && ev.club ? ev.club.home : ev.clubName || S.SC; S.statsBoard(c).then(b => setTc(Object.fromEntries(b.filter(x => x.trophies || x.silver).map(x => [x.k, { g: x.trophies || 0, s: x.silver || 0 }])))).catch(() => {}); }, [ev.finished, ev.clubName, ev.format, ev.club]);
+  useEffect(() => { const c = ev.format === 'club' && ev.club ? ev.club.home : ev.clubName || S.SC; S.statsBoard(c, evSeason(ev)).then(b => setTc(Object.fromEntries(b.filter(x => x.trophies || x.silver).map(x => [x.k, { g: x.trophies || 0, s: x.silver || 0 }])))).catch(() => {}); }, [ev.finished, ev.clubName, ev.format, ev.club, ev.date]);
   const teams = unitSize(ev.format) > 1;
   const life = (name: string) => tc[name.trim().toLowerCase()];
   return <div>
@@ -815,7 +817,7 @@ function Manage({ ev, code, act }: { ev: EventT; code: string; act: Act }) {
 }
 
 function Lobby({ ev, code, act, refresh, loading }: { ev: EventT; code: string; act: Act; refresh: () => void; loading: boolean }) {
-  const { holder, ic } = useBelt(evClub(ev));
+  const { holder, ic } = useBelt(evClub(ev), evSeason(ev));
   const [me, setMeS] = useState(S.getMe(code)); const [ask, setAsk] = useState(false); const [starting, setStarting] = useState(false);
   const [pickC, setPickC] = useState<number[]>([]); const [icFor, setIcFor] = useState('');
   const openStart = () => { setPickC(courtList(ev)); setAsk(true); };
@@ -1053,10 +1055,13 @@ function LeaderList({ rows, mode, holder, ic }: { rows: S.Stat[]; mode: 'players
 function Stats({ name }: { name?: string }) {
   const [board, setBoard] = useState<S.Stat[] | null>(null); const [hist, setHist] = useState<S.StatMatch[] | null>(null); const [err, setErr] = useState(false);
   const [tro, setTro] = useState<S.Trophy[]>([]); const [editIc, setEditIc] = useState(false); const [club, setClub] = useClubView();
+  const [season, setSeason] = useSeasonView();
   const [admin, setAdmin] = useState(!!S.adminKey());
-  const { holder, ic } = useBelt(club);
-  useEffect(() => { setErr(false); setBoard(null); if (name) { setHist(null); S.statsPlayer(name, club).then(setHist).catch(() => setErr(true)); S.playerTrophies(name, club).then(setTro).catch(() => {}); } S.statsBoard(club).then(b => setBoard(rankBoard(b))).catch(() => setErr(true)); }, [name, club]);
-  const picker = <ClubSelect id="stats-club" label="Club" value={club} onChange={setClub} />;
+  const isSC = S.isStoneCreek(club);
+  const activeSeason = isSC ? season : undefined;
+  const { holder, ic } = useBelt(club, activeSeason);
+  useEffect(() => { setErr(false); setBoard(null); if (name) { setHist(null); setTro([]); S.statsPlayer(name, club, activeSeason).then(setHist).catch(() => setErr(true)); S.playerTrophies(name, club, activeSeason).then(setTro).catch(() => {}); } S.statsBoard(club, activeSeason).then(b => setBoard(rankBoard(b))).catch(() => setErr(true)); }, [name, club, activeSeason]);
+  const picker = <><ClubSelect id="stats-club" label="Club" value={club} onChange={setClub} />{isSC && <div className="row statTabs" role="tablist" aria-label="Season">{S.SEASONS.map(yr => <button key={yr} type="button" role="tab" aria-selected={season === yr} className={'chip ' + (season === yr ? 'on' : '')} onClick={() => setSeason(yr)}>{yr === '2026' ? '2026 (Final)' : '2027'}</button>)}</div>}</>;
   const [tab, setTab] = useState<'players' | 'trophies'>('players');
   if (name) { const k = name.toLowerCase(); const st = board?.find(b => b.k === k);
     return <div className="page"><Header title={st?.nick || st?.name || name} back="stats" />{st?.nick && <p className="muted small realName">Stats under {st.name}</p>}
@@ -1083,8 +1088,8 @@ function Stats({ name }: { name?: string }) {
     {board && board.length > 0 && tab === 'players' && <LeaderList rows={board} mode="players" holder={holder} ic={ic} />}
     {board && board.length > 0 && tab === 'players' && <p className="muted small">Ranked by win %, then point differential, then games played.</p>}
     <p className="muted small">Completed matches only (in-progress matches count once their host ends them). Matched by name, not case-sensitive.</p>
-    {admin && <PossibleDupes club={club} onMerged={() => { S.statsBoard(club).then(b => setBoard(rankBoard(b))).catch(() => {}); }} />}
-    {admin && board && <PlayerTools club={club} names={board.map(b => b.name)} onChanged={() => { S.statsBoard(club).then(b => setBoard(rankBoard(b))).catch(() => {}); }} />}
+    {admin && <PossibleDupes club={club} onMerged={() => { S.statsBoard(club, activeSeason).then(b => setBoard(rankBoard(b))).catch(() => {}); }} />}
+    {admin && board && <PlayerTools club={club} names={board.map(b => b.name)} onChanged={() => { S.statsBoard(club, activeSeason).then(b => setBoard(rankBoard(b))).catch(() => {}); }} />}
     <AdminKey onChange={setAdmin} />
   </div>;
 }
