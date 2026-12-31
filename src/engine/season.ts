@@ -68,6 +68,19 @@ export interface SeasonStat {
   golden: number;
 }
 
+/** Eric's full name in Stone Creek stats. Other clubs keep their own players. */
+export function stoneCreekStatsName(name: string, club = 'Stone Creek'): string {
+  if (!isStoneCreek(club)) return name;
+  const k = (name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  return k === 'eric' || k === 'eric deroche' ? 'Eric Deroche' : name;
+}
+
+/** Combine two spellings' entries without counting the same match or award twice. */
+export function combineUnique<T>(first: T[], second: T[], id: (x: T) => string): T[] {
+  const seen = new Set<string>();
+  return [...first, ...second].filter(x => { const k = id(x); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+
 const ck = (s?: string) => (s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
 function subName(subs: SeasonSub[] | undefined, slot: string, n: number): string | null {
@@ -128,10 +141,18 @@ export function computeSeasonBoard(events: { code: string; ev: SeasonEv }[], clu
           [bn, m.sb, m.sa, cbKey],
         ];
         for (const [ns, pf, pa, cKey] of sides) {
+          const counted = new Set<string>();
           for (const rawName of ns) {
-            const n = rawName.trim();
+            const original = rawName.trim();
+            const originalKey = original.toLowerCase();
+            if (!originalKey || originalKey === '?' || excl.has(originalKey)) continue;
+            const normalized = wantClub === SC_KEY && cKey === SC_KEY && dateInSeason(date, '2027');
+            const n = normalized ? stoneCreekStatsName(original) : original;
             const k = n.toLowerCase();
-            if (!k || k === '?' || excl.has(k)) continue;
+            if (normalized && k === 'eric deroche') {
+              if (counted.has(k)) continue;
+              counted.add(k);
+            }
             if (!r.playoff) {
               const t = regular.get(k) || { name: n, w: 0, diff: 0, clubKey: cKey };
               t.w += pf > pa ? 1 : 0;

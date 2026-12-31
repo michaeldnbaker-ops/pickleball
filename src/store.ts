@@ -1,7 +1,8 @@
 import type { EventT, Player } from './engine/engine';
 import { bestNames, normName } from './engine/lobby';
 import { creditBoard, creditMatches, creditTrophies } from './engine/credit';
-import { computeSeasonBoard, dateInSeason, defaultSeason, filterBySeason, isStoneCreek, SEASONS, type Season, type SeasonEv } from './engine/season';
+import { combineUnique, computeSeasonBoard, dateInSeason, defaultSeason, filterBySeason, isStoneCreek, SEASONS, stoneCreekStatsName, type Season, type SeasonEv } from './engine/season';
+export { stoneCreekStatsName };
 import { STONE_CREEK_2026_BELTS, STONE_CREEK_2026_BOARD } from './engine/archive2026';
 export { defaultSeason, isStoneCreek, SEASONS, type Season };
 export const API = 'https://br-weathered-heart-b520ib6i-pbapi.compute.c-7.us-east-2.aws.neon.tech';
@@ -205,13 +206,33 @@ export function beltSince(holder: BeltHolder | null, ...names: (string | null | 
   for (const n of names) { const t = beltName(n); if (t && keys.has(t)) return holder.since; }
   return '';
 }
+async function ericStats(club: string): Promise<{ matches: StatMatch[]; trophies: Trophy[] }> {
+  const rows = await Promise.all(['Eric Deroche', 'Eric'].map(async n => {
+    const r = await fetch(`${API}/stats/player?name=${encodeURIComponent(n)}${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json() as { matches?: StatMatch[]; trophies?: Trophy[] };
+  }));
+  const matches = combineUnique(rows[0].matches || [], rows[1].matches || [], m => m.id);
+  const trophies = combineUnique(rows[0].trophies || [], rows[1].trophies || [], t => t.code + ':' + (t.place || 'gold'));
+  if ((rows[1].matches || []).length) matches.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id));
+  return { matches, trophies };
+}
+const isEricStats = (name: string, club: string) => isStoneCreek(club) && !testMode() && stoneCreekStatsName(name, club) === 'Eric Deroche';
+
 export async function statsPlayer(name: string, club = SC, season?: Season): Promise<StatMatch[]> {
-  const r = await fetch(`${API}/stats/player?name=${encodeURIComponent(name)}${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  const matches = (await r.json()).matches || [];
+  const eric = isEricStats(name, club) ? await ericStats(club) : null;
+  if (eric) name = 'Eric Deroche';
+  let matches: StatMatch[];
+  if (eric) matches = eric.matches;
+  else {
+    const r = await fetch(`${API}/stats/player?name=${encodeURIComponent(name)}${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    matches = (await r.json()).matches || [];
+  }
+  const show = (list: StatMatch[]) => list.map(m => ({ ...m, an: m.an.map(n => stoneCreekStatsName(n, club)), bn: m.bn.map(n => stoneCreekStatsName(n, club)) }));
   if (isStoneCreek(club) && !testMode()) {
     const yr = season ?? defaultSeason();
-    if (yr === '2027') return filterBySeason(matches, '2027');
+    if (yr === '2027') return show(filterBySeason(matches, '2027'));
     return filterBySeason(creditMatches(matches, name, club), '2026');
   }
   return creditMatches(matches, name, club);
@@ -261,9 +282,13 @@ export async function resetIcon(name: string) {
 export async function checkAdmin(key: string) { const r = await fetch(`${API}/admin`, { headers: { 'x-admin': key }, cache: 'no-store' }); return r.ok && !!(await r.json()).admin; }
 export interface Trophy { code: string; ev_name: string; date: string; w: number; diff: number; place?: 'gold' | 'silver' }
 export async function playerTrophies(name: string, club = SC, season?: Season): Promise<Trophy[]> {
-  const r = await fetch(`${API}/stats/player?name=${encodeURIComponent(name)}${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  const trophies = (await r.json()).trophies || [];
+  let trophies: Trophy[];
+  if (isEricStats(name, club)) { name = 'Eric Deroche'; trophies = (await ericStats(club)).trophies; }
+  else {
+    const r = await fetch(`${API}/stats/player?name=${encodeURIComponent(name)}${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    trophies = (await r.json()).trophies || [];
+  }
   if (isStoneCreek(club) && !testMode()) {
     const yr = season ?? defaultSeason();
     if (yr === '2027') return filterBySeason(trophies, '2027');
