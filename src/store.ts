@@ -1,6 +1,9 @@
 import type { EventT, Player } from './engine/engine';
 import { bestNames, normName } from './engine/lobby';
 import { creditBoard, creditMatches, creditTrophies } from './engine/credit';
+import { computeSeasonBoard, dateInSeason, defaultSeason, filterBySeason, isStoneCreek, SEASONS, type Season, type SeasonEv } from './engine/season';
+import { STONE_CREEK_2026_BELTS, STONE_CREEK_2026_BOARD } from './engine/archive2026';
+export { defaultSeason, isStoneCreek, SEASONS, type Season };
 export const API = 'https://br-weathered-heart-b520ib6i-pbapi.compute.c-7.us-east-2.aws.neon.tech';
 const LS = localStorage;
 export const uid = () => Math.random().toString(36).slice(2, 10);
@@ -135,16 +138,54 @@ export const testMode = () => LS.getItem('pb:hidden') === '1';
 export interface Stat { k: string; name: string; nick?: string | null; games: number; wins: number; losses: number; pf: number; pa: number; diff: number; events: number; trophies?: number; silver?: number; pickles?: number; golden?: number }
 export interface StatMatch { id: string; code: string; ev_name: string; date: string; an: string[]; bn: string[]; sa: number; sb: number; golden?: boolean }
 const q = () => (testMode() ? '&test=1' : '');
-export async function statsBoard(club = SC): Promise<Stat[]> { const r = await fetch(`${API}/stats?x=1${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); const body = await r.json(); return creditBoard(body.players, club, !!body.dec10Credited); }
+const evCache = new Map<string, SeasonEv>();
+async function fetchEventData(code: string): Promise<SeasonEv | null> {
+  if (evCache.has(code)) return evCache.get(code)!;
+  const r = await fetch(`${API}/e/${encodeURIComponent(code)}`, { cache: 'no-store' });
+  if (!r.ok) return null;
+  const body = await r.json();
+  const ev = (body.data || body) as SeasonEv;
+  if (ev?.finished) evCache.set(code, ev);
+  return ev;
+}
+export async function statsBoard(club = SC, season?: Season): Promise<Stat[]> {
+  if (isStoneCreek(club) && !testMode()) {
+    const yr = season ?? defaultSeason();
+    if (yr === '2026') return STONE_CREEK_2026_BOARD.map(r => ({ ...r }));
+    const past = (await listPast(SC)).filter(e => dateInSeason(e.date, '2027'));
+    if (!past.length) return [];
+    const loaded: { code: string; ev: SeasonEv }[] = [];
+    for (let i = 0; i < past.length; i += 8) {
+      const batch = past.slice(i, i + 8);
+      const res = await Promise.all(batch.map(e => fetchEventData(e.code)));
+      batch.forEach((e, idx) => { if (res[idx]) loaded.push({ code: e.code, ev: res[idx]! }); });
+    }
+    return computeSeasonBoard(loaded, SC);
+  }
+  const r = await fetch(`${API}/stats?x=1${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const body = await r.json();
+  return creditBoard(body.players, club, !!body.dec10Credited);
+}
 export interface BeltHolder { k: string; name: string; since: string; keys?: string[] }
 export interface Belts { holder: BeltHolder | null; ic: BeltHolder | null }
 let beltMem: { key: string; at: number; row: Belts } | null = null;
 const beltKey = (club: string) => (club || SC).trim().toLowerCase() + (testMode() ? ':t' : '');
 const emptyBelts = (): Belts => ({ holder: null, ic: null });
-export const beltsNow = (club = SC): Belts => (beltMem && beltMem.key === beltKey(club) ? beltMem.row : emptyBelts());
+export const beltsNow = (club = SC, season?: Season): Belts => {
+  if (isStoneCreek(club) && !testMode()) {
+    const yr = season ?? defaultSeason();
+    return yr === '2026' ? STONE_CREEK_2026_BELTS : emptyBelts();
+  }
+  return beltMem && beltMem.key === beltKey(club) ? beltMem.row : emptyBelts();
+};
 export const beltNow = (club = SC): BeltHolder | null => beltsNow(club).holder;
 /** Heavyweight and Intercontinental holders. Recomputed on the server from match history. */
-export async function loadBelts(club = SC): Promise<Belts> {
+export async function loadBelts(club = SC, season?: Season): Promise<Belts> {
+  if (isStoneCreek(club) && !testMode()) {
+    const yr = season ?? defaultSeason();
+    return yr === '2026' ? STONE_CREEK_2026_BELTS : emptyBelts();
+  }
   const key = beltKey(club);
   if (beltMem && beltMem.key === key && Date.now() - beltMem.at < 30000) return beltMem.row;
   const r = await fetch(`${API}/belt?x=1${q()}&club=${encodeURIComponent(club || SC)}`, { cache: 'no-store' });
@@ -164,7 +205,17 @@ export function beltSince(holder: BeltHolder | null, ...names: (string | null | 
   for (const n of names) { const t = beltName(n); if (t && keys.has(t)) return holder.since; }
   return '';
 }
-export async function statsPlayer(name: string, club = SC): Promise<StatMatch[]> { const r = await fetch(`${API}/stats/player?name=${encodeURIComponent(name)}${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return creditMatches((await r.json()).matches, name, club); }
+export async function statsPlayer(name: string, club = SC, season?: Season): Promise<StatMatch[]> {
+  const r = await fetch(`${API}/stats/player?name=${encodeURIComponent(name)}${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const matches = (await r.json()).matches || [];
+  if (isStoneCreek(club) && !testMode()) {
+    const yr = season ?? defaultSeason();
+    if (yr === '2027') return filterBySeason(matches, '2027');
+    return filterBySeason(creditMatches(matches, name, club), '2026');
+  }
+  return creditMatches(matches, name, club);
+}
 export const isOrg = (code: string) => LS.getItem('pb:org:' + code) === '1';
 export const setOrg = (code: string) => LS.setItem('pb:org:' + code, '1');
 export async function listPast(club = SC): Promise<Listed[]> { const r = await fetch(`${API}/past?x=1${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).events; }
@@ -209,7 +260,17 @@ export async function resetIcon(name: string) {
 }
 export async function checkAdmin(key: string) { const r = await fetch(`${API}/admin`, { headers: { 'x-admin': key }, cache: 'no-store' }); return r.ok && !!(await r.json()).admin; }
 export interface Trophy { code: string; ev_name: string; date: string; w: number; diff: number; place?: 'gold' | 'silver' }
-export async function playerTrophies(name: string, club = SC): Promise<Trophy[]> { const r = await fetch(`${API}/stats/player?name=${encodeURIComponent(name)}${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return creditTrophies((await r.json()).trophies || [], name, club); }
+export async function playerTrophies(name: string, club = SC, season?: Season): Promise<Trophy[]> {
+  const r = await fetch(`${API}/stats/player?name=${encodeURIComponent(name)}${q()}&club=${encodeURIComponent(club)}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const trophies = (await r.json()).trophies || [];
+  if (isStoneCreek(club) && !testMode()) {
+    const yr = season ?? defaultSeason();
+    if (yr === '2027') return filterBySeason(trophies, '2027');
+    return filterBySeason(creditTrophies(trophies, name, club), '2026');
+  }
+  return creditTrophies(trophies, name, club);
+}
 export interface Dupe { a: string; b: string; why: string; kept: string; reason: string }
 export async function nameDupes(): Promise<Dupe[]> {
   const r = await fetch(`${API}/stats/dupes?x=1${q()}`, { headers: ah(), cache: 'no-store' });
@@ -234,6 +295,15 @@ export async function addClub(name: string): Promise<string> {
 }
 export const clubView = () => LS.getItem('pb:clubView') || SC;
 export const setClubView = (c: string) => LS.setItem('pb:clubView', c);
+export const seasonView = (): Season => {
+  const def = defaultSeason();
+  try {
+    const v = sessionStorage.getItem('pb:season:' + def);
+    if (v === '2026' || v === '2027') return v;
+  } catch { /* ignore */ }
+  return def;
+};
+export const setSeasonView = (s: Season) => { try { sessionStorage.setItem('pb:season:' + defaultSeason(), s); } catch { /* ignore */ } };
 
 /** VAPID public key (base64url) for PushManager.subscribe. */
 export async function pushPublicKey(): Promise<string> {
